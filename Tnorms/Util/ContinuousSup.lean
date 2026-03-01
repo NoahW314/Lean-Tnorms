@@ -1,0 +1,40 @@
+import Mathlib
+
+variable {α β : Type*}
+    [CompleteLinearOrder α] [CompleteLattice β]
+    [TopologicalSpace α] [TopologicalSpace β]
+    [OrderTopology α] [OrderTopology β]
+    [FirstCountableTopology α]
+
+lemma is_sSupHom_of_continuous_mono' {f : α → β} (h : Continuous f) (hm : Monotone f)
+    (S : Set α) (hS : S.Nonempty) : sSup (f '' S) = f (sSup S) := by
+  suffices ¬ sSup (f '' S) < f (sSup S) by
+    have hfs : sSup (f '' S) ≤ f (sSup S) := by
+      refine sSup_le ?_
+      simp only [Set.mem_image, forall_exists_index, and_imp, forall_apply_eq_imp_iff₂]
+      intro a ha
+      refine hm ?_
+      exact le_sSup ha
+    contrapose! this
+    exact lt_of_le_of_ne hfs this
+  by_contra!
+  obtain ⟨u, hum, hu, huS⟩ := exists_seq_tendsto_sSup hS (OrderTop.bddAbove S)
+  apply Continuous.seqContinuous at h
+  specialize h hu
+  contrapose! h; clear h
+  simp [Filter.tendsto_iff_forall_eventually_mem]
+  use Set.Ioi (sSup (f '' S))
+  constructor
+  · exact IsOpen.mem_nhds (isOpen_Ioi' (sSup (f '' S))) (by grind)
+  · intro n
+    use n
+    simp only [le_refl, Set.mem_Ioi, true_and]
+    suffices f (u n) ≤ sSup (f '' S) by grind
+    exact le_sSup (by grind)
+
+lemma is_sSupHom_of_continuous_mono {f : α → β} (h : Continuous f) (hm : Monotone f)
+    (hb : f ⊥ = ⊥) (S : Set α) : sSup (f '' S) = f (sSup S) := by
+  by_cases! hS : ¬S.Nonempty
+  · rw [Set.not_nonempty_iff_eq_empty] at hS
+    simp [hS, hb]
+  exact is_sSupHom_of_continuous_mono' h hm S hS

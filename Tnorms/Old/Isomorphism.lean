@@ -1,9 +1,7 @@
-import Tnorms.Defs
-import Tnorms.Algebra
-import Mathlib.Topology.UnitInterval
-open unitInterval
+import Mathlib
 
-namespace Tnorm
+
+
 
 lemma cont_of_iso {φ : I → I} (hi : Isomorphism φ) : _root_.Continuous φ := by
   exact Monotone.continuous_of_surjective hi.2 hi.1.2
