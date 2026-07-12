@@ -1,9 +1,23 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
+
 import Mathlib
 import Tnorms.Basic.Defs
 
 section LeftRightContinuousMul
 
--- Lemmas needed to prove that Left + Right Continuous Mul gives a Continuous Mul
+/-!
+Lemmas needed to prove that Left + Right Continuous Mul gives a Continuous Mul
+
+TODO:
+  * Pick better names for some of these things
+  * General proof cleanup
+  * File docstring
+  * Can we weaken assumptions?
+-/
 
 lemma exists_index_eq_sInf_of_lt_limit {M : Type*} [TopologicalSpace M]
     [ConditionallyCompleteLinearOrder M] [OrderTopology M]
@@ -262,7 +276,7 @@ theorem cont_both_vars {M : Type*} [TopologicalSpace M] [ConditionallyCompleteLi
     intro z ⟨p, q⟩ hz
     rw [Prod.tendsto_iff] at hz
     obtain ⟨hx, hy⟩ := hz
-    simp only [tendsto_order, Function.comp_apply, Filter.eventually_atTop, ge_iff_le, gt_iff_lt]
+    simp only [tendsto_order, Function.comp_apply, Filter.eventually_atTop, gt_iff_lt]
 
     let ha := mono_of_conv hx
     let hb := anti_of_conv hx
@@ -278,12 +292,10 @@ theorem cont_both_vars {M : Type*} [TopologicalSpace M] [ConditionallyCompleteLi
     constructor
     · intro r hr
       have hc := h₁ hct
-      simp only [tendsto_order, Function.comp_apply, Filter.eventually_atTop, ge_iff_le,
-        gt_iff_lt] at hc
+      simp only [tendsto_order, Function.comp_apply, Filter.eventually_atTop, gt_iff_lt] at hc
       obtain ⟨N, hc⟩ := hc.1 r hr
       have ha := h₂ (c N) hat
-      simp only [tendsto_order, Function.comp_apply, Filter.eventually_atTop, ge_iff_le,
-        gt_iff_lt] at ha
+      simp only [tendsto_order, Function.comp_apply, Filter.eventually_atTop, gt_iff_lt] at ha
       obtain ⟨M, ha⟩ := ha.1 r (by grind)
       use N ⊔ M
       intro n hn
@@ -291,12 +303,10 @@ theorem cont_both_vars {M : Type*} [TopologicalSpace M] [ConditionallyCompleteLi
       exact mul_le_mul' (haz n) <| le_trans (hco (le_of_max_le_left hn)) (hcz n)
     · intro r hr
       have hd := h₁ hdt
-      simp only [tendsto_order, Function.comp_apply, Filter.eventually_atTop, ge_iff_le,
-        gt_iff_lt] at hd
+      simp only [tendsto_order, Function.comp_apply, Filter.eventually_atTop, gt_iff_lt] at hd
       obtain ⟨N, hd⟩ := hd.2 r hr
       have hb := h₂ (d N) hbt
-      simp only [tendsto_order, Function.comp_apply, Filter.eventually_atTop, ge_iff_le,
-        gt_iff_lt] at hb
+      simp only [tendsto_order, Function.comp_apply, Filter.eventually_atTop, gt_iff_lt] at hb
       obtain ⟨M, hb⟩ := hb.2 r (by grind)
       use N ⊔ M
       intro n hn

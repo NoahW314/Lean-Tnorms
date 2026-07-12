@@ -1,5 +1,18 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
+
 import Mathlib
 import Tnorms.Util.Interpolate
+
+/-!
+TODOs:
+  * General proof cleanup
+  * File docstring
+  * Does this generalize?  Is it useful to do so?
+-/
 
 variable {X : Type*} [MetricSpace X]
 
@@ -57,11 +70,11 @@ lemma correction_add (x : ℕ → X) (y : X) (p : I) (q : I) (a : ℝ)
   repeat grind [dist_nonneg]
   · rename_i ha1 ha01 hn had hd
     obtain ⟨n, hn⟩ := hn
-    have hn0 : dist (x n) y ≤ dist (x 0) y := StrictAnti.antitone hx (zero_le n)
+    have hn0 : dist (x n) y ≤ dist (x 0) y := StrictAnti.antitone hx (Nat.zero_le n)
     grind
   · rename_i ha1 ha01 hn had hd
     obtain ⟨n, hn⟩ := hn
-    have hn0 : dist (x n) y ≤ dist (x 0) y := StrictAnti.antitone hx (zero_le n)
+    have hn0 : dist (x n) y ≤ dist (x 0) y := StrictAnti.antitone hx (Nat.zero_le n)
     grind
   · have had : a = dist (x 0) y := by grind
     rw [had, interpolate_left]
@@ -104,7 +117,7 @@ lemma ContinuousOn.Icc_of_tendsto_endpoints {α β : Type*} [TopologicalSpace α
   · simp [hab]
   suffices Set.EqOn f (extendFrom (Set.Ioo a b) f) (Set.Icc a b) by
     rw [continuousOn_congr this]
-    exact continuousOn_Icc_extendFrom_Ioo hab h ha hb
+    exact continuousOn_Icc_extendFrom_Ioo h ha hb
   intro x hx
   symm
   rw [Set.mem_Icc] at hx
@@ -229,7 +242,7 @@ lemma dist_fun_compactSupport_continuousOn_dist_Icc {x : ℕ → X} {y : X} {p :
     symm
     refine Set.Icc_union_Icc_eq_Icc ?_ ?_
     · exact StrictAnti.antitone hd (by grind)
-    · exact StrictAnti.antitone hd (zero_le _)
+    · exact StrictAnti.antitone hd (Nat.zero_le _)
   rw [hcc, continuousOn_union_iff_of_isClosed]
   constructor
   · have hseo : Set.EqOn (dist_fun_compactSupport x y p q)
@@ -279,7 +292,7 @@ lemma dist_fun_compactSupport_continuousOn_zero_dist_Icc {x : ℕ → X} {y : X}
   refine ContinuousOn.Icc_of_tendsto_endpoints ?_ ?_ ?_
   · exact ContinuousOn.mono (dist_fun_compactSupport_continuousOn_zero_dist_Ioo hxt hd) (by grind)
   · rw [dist_fun_compactSupport_apply_zero]
-    simp only [tendsto_order, Filter.eventually_atTop, ge_iff_le, Subtype.forall, Set.mem_Icc,
+    simp only [tendsto_order, Filter.eventually_atTop, Subtype.forall, Set.mem_Icc,
       forall_and_index, gt_iff_lt] at ⊢ hpt
     constructor
     · apply And.left at hpt
@@ -305,9 +318,9 @@ lemma dist_fun_compactSupport_continuousOn_zero_dist_Icc {x : ℕ → X} {y : X}
           obtain ⟨m, hm⟩ := hxt
           specialize hm m (by rfl)
           have hzd0 : ¬ dist (x 0) y < z := by
-            push_neg
+            push Not
             refine le_trans (le_of_lt hz.2) ?_
-            exact StrictAnti.antitone hd (zero_le N)
+            exact StrictAnti.antitone hd (Nat.zero_le N)
           have hm' : ∃ n, dist (x n) y < z := by use m
           simp only [← not_lt, and_comm]
           exact Nat.exists_not_and_succ_of_not_zero_of_exists hzd0 hm'
@@ -342,9 +355,9 @@ lemma dist_fun_compactSupport_continuousOn_zero_dist_Icc {x : ℕ → X} {y : X}
           obtain ⟨m, hm⟩ := hxt
           specialize hm m (by rfl)
           have hzd0 : ¬ dist (x 0) y < z := by
-            push_neg
+            push Not
             refine le_trans (le_of_lt hz.2) ?_
-            exact StrictAnti.antitone hd (zero_le N)
+            exact StrictAnti.antitone hd (Nat.zero_le N)
           have hm' : ∃ n, dist (x n) y < z := by use m
           simp only [← not_lt, and_comm]
           exact Nat.exists_not_and_succ_of_not_zero_of_exists hzd0 hm'
@@ -459,7 +472,7 @@ lemma dist_fun_compactSupport_continuous {x : ℕ → X} {y : X} {p : ℕ → I}
         obtain ⟨n, _, hn⟩ := ha
         refine lt_of_le_of_lt hn ?_
         refine lt_of_le_of_lt ?_ (lt_add_one _)
-        exact StrictAnti.antitone hd (zero_le n)
+        exact StrictAnti.antitone hd (Nat.zero_le n)
       simp [dist_fun_compactSupport, ha1, ha01, han]
       by_cases! ha' : a = dist (x 0) y + 1
       · simp [ha']
@@ -491,7 +504,7 @@ lemma dist_fun_compactSupport_uniformContinuous {x : ℕ → X} {y : X} {p : ℕ
       obtain ⟨n, _, hn⟩ := hb
       refine lt_of_le_of_lt hn ?_
       refine lt_of_le_of_lt ?_ (lt_add_one _)
-      exact StrictAnti.antitone hd (zero_le n)
+      exact StrictAnti.antitone hd (Nat.zero_le n)
     by_cases! hbd : b = dist (x 0) y + 1
     · subst hbd
       simp [dist_fun_compactSupport, hb1, hb01, hbn, ha0']

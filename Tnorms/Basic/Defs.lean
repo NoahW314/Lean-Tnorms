@@ -1,18 +1,75 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
+
 import Mathlib
 import Tnorms.Util.ZeroOne
 
-
+/-!
+General TODOs:
+  * Clean up the proofs
+  * Add a docstring to the top of each file
+  * Fix naming convention
+    * Spelling of Continuous in identifiers should be 'continuous'
+    * Spelling of UniformContinuous is ...
+    * Spelling of PrincipleOfCharity (should it really be pocat?)
+  * Use IsZeroBotClass and make an IsOneTopClass (and IsZeroTopClass?)
+  * Think again about whether to assume DenselyOrdered or PreconnectedSpace
+  * Fix the files in the Other folder so that they compile and prove stuff
+  * Weaken typeclasses when possible
+    I'm okay with assuming some things indiscriminately:
+    * Completeness
+    * CommMonoidWithZero, IsOrderedMonoid
+    * OrderTopology
+    * IsZeroBotClass, IsOneTopClass, Nontrivial
+    But I'd like to try and weaken these in particular:
+    * LinearOrder (does a PartialOrder or a Lattice suffice?)
+    * FirstCountableTopology
+    * DenselyOrdered, PreconnectedSpace
+    In general, I just want to be sure that the typeclasses stated are needed.
+    If possible, I would like to provide counterexamples to some major results to show that
+      no assumptions can be weakened.
+    Perhaps we even make a file / folder of formalized counterexamples to important theorems
+-/
 
 section Tnorm
 
 -- This could be "weakened" to a ConditionallyCompleteLinearOrder, but in this
 --   case, those are equivalently, since we have a top (1) and a bottom (0)
-variable (M : Type*) [CommMonoidWithZero M] [CompleteLinearOrder M] [TopologicalSpace M]
+@[ext]
+class Tnorm (M : Type*) [CompleteLinearOrder M] [TopologicalSpace M] extends CommMonoidWithZero M,
+  IsOrderedMonoid M, OneTop M, OrderTopology M
 
-class Tnorm extends IsOrderedMonoid M, OneTop M, OrderTopology M
+variable {M : Type*} [CompleteLinearOrder M] [TopologicalSpace M]
 
-
-
+@[ext]
+lemma ext_mul {T₁ T₂ : Tnorm M} (h : ∀ a b : M, T₁.mul a b = T₂.mul a b) : T₁ = T₂ := by
+  have h1 : T₁.one = T₂.one := by
+    have ht : T₁.one = ⊤ :=
+      @one_eq_top M _ T₁.toOne _ T₁.toOneTop
+    have ht' : T₂.one = ⊤ := one_eq_top
+    rw [ht, ht']
+  have hm : T₁.mul = T₂.mul := by
+    ext a b
+    exact h a b
+  ext1
+  · exact hm
+  · exact h1
+  · ext n a
+    rw [@npow_eq_pow M T₁.toMonoid, @npow_eq_pow M T₂.toMonoid]
+    induction n with
+    | zero =>
+      rw [@pow_zero, @pow_zero]
+      exact h1
+    | succ n ih =>
+      simp [@pow_succ, @pow_succ, HMul.hMul, hm]
+      grind
+  · have ht : T₁.zero = ⊥ :=
+      @zero_eq_bot M _ T₁.toCommMonoidWithZero T₁.toIsOrderedMonoid _ T₁.toOneTop
+    have ht' : T₂.zero = ⊥ := zero_eq_bot
+    rw [ht, ht']
 
 end Tnorm
 
@@ -70,26 +127,25 @@ end LeftRightContinuousMul
 section FuzzyLogic
 
 
-variable (M : Type*) [CommMonoidWithZero M] [CompleteLinearOrder M]
-  [TopologicalSpace M]
+class IsFuzzyLogic (M : Type*) [CompleteLinearOrder M] [TopologicalSpace M] [Tnorm M] extends
+  LeftContinuousMul M, FirstCountableTopology M
 
-class FuzzyLogic extends LeftContinuousMul M, FirstCountableTopology M, Tnorm M
-
-variable {M : Type*} [CommMonoidWithZero M] [CompleteLinearOrder M]
-  [TopologicalSpace M] [FuzzyLogic M]
+variable {M : Type*} [CompleteLinearOrder M] [TopologicalSpace M] [Tnorm M] [IsFuzzyLogic M]
 
 def LImp : M → M → M := fun p q => sSup {r : M | p * r ≤ q}
 
 infixl:60 " ⇒ " => LImp
 
-omit [TopologicalSpace M] in
+omit [IsFuzzyLogic M] in
 lemma LImp_def {p q : M} : p ⇒ q = sSup {r : M | p * r ≤ q} := by
   simp [LImp]
 
+omit [IsFuzzyLogic M] in
 @[simp]
 lemma zero_LImp (p : M) : (0 : M) ⇒ p = (1 : M) := by
   simp [LImp_def, nonneg, one_eq_top]
 
+omit [IsFuzzyLogic M] in
 lemma LImp_self (p : M) : p ⇒ p = 1 := by
   simp [LImp_def, mul_le_left, one_eq_top]
 
@@ -105,7 +161,7 @@ lemma mul_LImp (p q : M) : p * (p ⇒ q) ≤ q := by
   obtain ⟨u, hum, hut, hus⟩ := exists_seq_tendsto_sSup hre hrbd
   simp only [Set.mem_setOf_eq] at hus
   have ht := left_cont (fun n ↦ p) u p (p ⇒ q) monotone_const hum tendsto_const_nhds hut
-  simp only [LImp_def, tendsto_order, Filter.eventually_atTop, ge_iff_le, gt_iff_lt] at ht
+  simp only [LImp_def, tendsto_order, Filter.eventually_atTop, gt_iff_lt] at ht
   apply And.left at ht
   contrapose! ht
   use q
@@ -128,10 +184,11 @@ lemma LImp_lt_iff_lt_mul (p q r : M) : p ⇒ q < r ↔ q < r * p := by
   exact le_LImp_iff_mul_le _ _ _
 
 lemma map_LImp (M N : Type*)
-    [CommMonoidWithZero M] [CommMonoidWithZero N]
     [CompleteLinearOrder M] [CompleteLinearOrder N]
     [TopologicalSpace M] [TopologicalSpace N]
-    [FuzzyLogic M] [FuzzyLogic N] (e : M ≃*o N) (p q : M) :
+    [Tnorm M] [Tnorm N]
+    [IsFuzzyLogic M] [IsFuzzyLogic N]
+    (e : M ≃*o N) (p q : M) :
     e (p ⇒ q) = (e p ⇒ e q) := by
   simp only [LImp_def, map_sSup]
   congr

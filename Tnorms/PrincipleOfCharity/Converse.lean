@@ -1,10 +1,22 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
+
 import Mathlib
 import Tnorms.PrincipleOfCharity.Luk
 import Tnorms.PrincipleOfCharity.ConverseTietze
 import Tnorms.PrincipleOfCharity.ConverseUnitInterval
 
-variable {M : Type*} [CommMonoidWithZero M] [CompleteLinearOrder M] [DenselyOrdered M]
-    [UniformSpace M] [FuzzyLogic M]
+/-!
+TODOs:
+  * General proof cleanup
+  * File docstring
+-/
+
+variable {M : Type*} [CompleteLinearOrder M] [DenselyOrdered M] [UniformSpace M] [Tnorm M]
+  [IsFuzzyLogic M]
 variable {X : Type*} [UniformSpace X]
 
 
@@ -28,7 +40,7 @@ lemma notCharitableOn_of_noZeroDivisors_seq [Nontrivial M]
   obtain ⟨p, hap, hp, hpt⟩ := exists_seq_strictAnti_tendsto' (zero_lt_one' M)
   obtain ⟨f, hf, hfx, hfy⟩ := hf 0 p hpt
   unfold IsCharitableOn
-  push_neg
+  push Not
   use f
   constructor
   · exact hf
@@ -81,15 +93,15 @@ lemma notCharitableOn_of_nonArchimedean_seq [Nontrivial M]
     (hxy : ∀ U ∈ uniformity X, ∃ N : ℕ, ∀ n ≥ N, (x n, y n) ∈ U)
     (hf : ∀ q : M, ∀ p : ℕ → M, Filter.Tendsto p Filter.atTop (nhds q) → ∃ f : X → M,
     UniformContinuous f ∧ (∀ n, f (x n) = p n) ∧ (∀ n, f (y n) = q)) : ¬ IsCharitableOn X M := by
-  rw [archimedean_iff] at harch
-  push_neg at harch
+  rw [mulArchimedeanDualWithZero_iff] at harch
+  push Not at harch
   obtain ⟨r, p, hr0, hp1, hpr⟩ := harch
   let A := Set.range (fun n : ℕ ↦ p ^ n)
   let q := sInf A
   have hqA : q ∉ A := by
     contrapose! hM
     rw [noNontrivialIdempotents_iff]
-    push_neg
+    push Not
     use q
     simp [A] at hM
     obtain ⟨n, hn⟩ := hM
@@ -249,8 +261,8 @@ theorem charitable_iff_nilpotent_of_unitInterval (hd : ¬ DiscreteUniformity X)
 
 universe u v
 
-variable {M : Type v} [CommMonoidWithZero M] [CompleteLinearOrder M] [DenselyOrdered M]
-    [UniformSpace M] [FuzzyLogic M] [TietzeExtension.{u, v} M]
+variable {M : Type v} [CompleteLinearOrder M] [DenselyOrdered M] [UniformSpace M]
+  [Tnorm M] [IsFuzzyLogic M] [TietzeExtension.{u, v} M]
 variable {X : Type u} [MetricSpace X] [WeaklyLocallyCompactSpace X]
 
 theorem charitable_iff_nilpotent_of_tietzeExtension (hd : ¬ DiscreteUniformity X) :

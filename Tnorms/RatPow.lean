@@ -1,12 +1,23 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
+
 import Mathlib
 import Tnorms.Util.ZeroOne
 import Tnorms.Util.ContinuousSup
 import Tnorms.Basic.ContinuousAlgebra
 import Tnorms.Util.Mathlib
 
+/-!
+TODOs:
+  * General proof cleanup
+  * File docstring
+  * Weaken typeclass assumptions?
+-/
+
 namespace RatPow
-
-
 
 section Ipow
 
@@ -52,8 +63,8 @@ lemma ipow_zero [IsOrderedMonoid M] [OneTop M] (p : M) :
 
 
 
-variable {M : Type*} [CompleteLinearOrder M] [CommMonoidWithZero M] [TopologicalSpace M]
-    [DenselyOrdered M] [ContinuousMul M] [FuzzyLogic M]
+variable {M : Type*} [CompleteLinearOrder M] [TopologicalSpace M]
+    [DenselyOrdered M] [Tnorm M] [ContinuousMul M] [IsFuzzyLogic M]
 
 
 theorem ipow_pow {n : ℕ} (p : M) (h : n ≠ 0) : (ipow p n) ^ n = p := by
@@ -160,7 +171,8 @@ lemma nonpos_qpow (p : M) (r : ℚ) (hr : r ≤ 0) : p ^ r = 1 := by
 @[simp]
 lemma qpow_zero (p : M) : p ^ (0 : ℚ) = 1 := nonpos_qpow p 0 (by rfl)
 
-variable [TopologicalSpace M] [DenselyOrdered M] [ContinuousMul M] [FuzzyLogic M]
+variable {M : Type*} [CompleteLinearOrder M] [TopologicalSpace M] [DenselyOrdered M] [Tnorm M]
+  [ContinuousMul M] [IsFuzzyLogic M]
 
 lemma qpow_eq_one_iff_nonpos (p : M) (r : ℚ) (hp1 : p ≠ 1) : p ^ r = 1 ↔ r ≤ 0 := by
   constructor
@@ -183,7 +195,7 @@ lemma qpow_eq_one_iff_nonpos (p : M) (r : ℚ) (hp1 : p ≠ 1) : p ^ r = 1 ↔ r
 lemma pos_of_nontrivial_qpow (p : M) (r : ℚ) (h : IsNontrivial (p ^ r)) : r.num > 0 := by
   contrapose! h
   rw [Rat.num_nonpos] at h
-  unfold IsNontrivial; push_neg; intro h2
+  unfold IsNontrivial; push Not; intro h2
   by_cases! hp1 : p = 1
   · simp [hp1]
   rw [← qpow_eq_one_iff_nonpos p _ hp1] at h
@@ -246,7 +258,7 @@ theorem qpow_right_anti (p : M) : Antitone (fun r : ℚ ↦ p ^ r) := by
 
 
 
-variable [MulArchimedeanDualWithZero M] [OneTop M]
+variable [MulArchimedeanDualWithZero M]
 
 theorem qpow_right_inj (p : M) (r s : ℚ) (hpr :  IsNontrivial (p ^ r)) (h : p ^ r = p ^ s) :
     r = s := by
@@ -342,8 +354,7 @@ lemma qpow_denseRange (p : M) (hpnt : IsNontrivial p) : DenseRange (fun r : ℚ 
   have hoo : ∃ n : ℕ, (p ^ (1 / (n + 1 : ℚ))) * b ∈ Set.Ioo a b := by
     have hip := ipow_tendsto_one p hpnt.1
     apply Filter.Tendsto.mul_const b at hip
-    simp only [one_mul, tendsto_order, Filter.eventually_atTop, ge_iff_le,
-      gt_iff_lt] at hip
+    simp only [one_mul, tendsto_order, Filter.eventually_atTop, gt_iff_lt] at hip
     obtain ⟨r, hr⟩ := hip.1 a hab
     specialize hr ⌈r⌉₊ <| Nat.le_ceil r
     use ⌈r⌉₊

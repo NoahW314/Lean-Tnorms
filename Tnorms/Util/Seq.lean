@@ -1,9 +1,21 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
+
 import Mathlib
 
+/-!
+TODOs:
+  * General proof cleanup
+  * File docstring
+-/
 
 variable {X : Type*} [MetricSpace X]
 
-private lemma notMem_of_dist_lt {a b : X} {s t : Set X} {ε : ℝ} (hab : a ≠ b) (hz : ∀ z : X, sInf {dist z w | w ≠ z} > 0)
+private lemma notMem_of_dist_lt {a b : X} {s t : Set X} {ε : ℝ} (hab : a ≠ b)
+    (hz : ∀ z : X, sInf {dist z w | w ≠ z} > 0)
     (hd : dist a b < min ε (sInf (((fun z ↦ sInf {dist z w | w ≠ z}) '' s)
     ∪ ((fun z ↦ sInf {dist z w | w ≠ z}) '' t)))) : a ∉ s := by
   contrapose! hd
@@ -94,9 +106,8 @@ private lemma choice (hd : ¬ DiscreteUniformity X) (hX : ∀ x, ¬ AccPt x (⊤
   · rw [Set.union_comm] at hd
     exact notMem_of_dist_lt hab hz hd
   · rw [dist_comm] at hd
-    push_neg at hab
-    symm at hab
-    exact notMem_of_dist_lt hab hz hd
+    push Not at hab
+    exact notMem_of_dist_lt hab.symm hz hd
 
 
 private noncomputable
@@ -133,8 +144,8 @@ private lemma f_ne (hd : ¬ DiscreteUniformity X) (hX : ∀ x, ¬ AccPt x (⊤ :
   rw [hf]
   exact hc.1
 
--- this should be extracted to a common location for use in the unit interval case
-lemma exists_inj_djsoint_seqs_dist_tendsto_zero (hd : ¬ DiscreteUniformity X) (hX : ∀ x, ¬ AccPt x (⊤ : Filter X)) :
+lemma exists_inj_djsoint_seqs_dist_tendsto_zero (hd : ¬ DiscreteUniformity X)
+    (hX : ∀ x, ¬ AccPt x (⊤ : Filter X)) :
     ∃ x y : ℕ → X, Filter.Tendsto (fun n ↦ dist (x n) (y n)) Filter.atTop (nhds 0) ∧
     (Disjoint (Set.range x) (Set.range y)) ∧ Function.Injective x := by
   use (fun n ↦ (f hd hX (n + 1) ⟨n, by grind⟩).1), (fun n ↦ (f hd hX (n + 1) ⟨n, by grind⟩).2)

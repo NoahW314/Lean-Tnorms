@@ -1,5 +1,18 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
+
 import Mathlib
 
+/-!
+TODOs:
+  * General proof cleanup
+  * File docstring
+  * Does this generalize beyond I?  Is it useful to do so?
+    Can we, for instance, just take an arbitrary path in a path-connected space?
+-/
 
 open unitInterval
 

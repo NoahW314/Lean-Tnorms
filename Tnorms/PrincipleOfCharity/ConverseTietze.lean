@@ -1,15 +1,26 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
+
 import Mathlib
 import Tnorms.Util.Mathlib
 import Tnorms.Basic.Defs
 import Tnorms.Util.Seq
 
+/-!
+TODOs:
+  * General proof cleanup
+  * File docstring
+  * Can we resolve the universe issues surrounding TietzeExtension
+-/
 
 universe u v
 
 variable {M : Type v} [UniformSpace M]
 variable {X : Type u} [MetricSpace X] [WeaklyLocallyCompactSpace X]
 
--- Mathlib?
 
 lemma isClosed_seq_of_tendsto {X : Type*} [TopologicalSpace X] [T2Space X] {x : ℕ → X} {y : X}
     (h : Filter.Tendsto x Filter.atTop (nhds y)) : IsClosed (insert y (Set.range x)) := by
@@ -110,7 +121,6 @@ lemma exists_open_containing_seq_with_compact_closure {x : ℕ → X} {y : X}
     · left
       exact hN n hn
 
-open Classical in
 lemma exists_match_fun_of_exists_accPt_tietze [TietzeExtension.{u, v} M]
     (h : ∃ x, AccPt x (⊤ : Filter X)) :
     ∃ x y : ℕ → X, (∀ U ∈ uniformity X, ∃ N : ℕ, ∀ n ≥ N, (x n, y n) ∈ U) ∧
@@ -120,7 +130,7 @@ lemma exists_match_fun_of_exists_accPt_tietze [TietzeExtension.{u, v} M]
   rw [← Filter.principal_univ, accPt_principal_iff_clusterPt,
     ← mem_closure_iff_clusterPt, mem_closure_iff_seq_limit] at hy
   obtain ⟨x, hx, hxy⟩ := hy
-  simp only [Set.mem_diff, Set.mem_univ, Set.mem_singleton_iff, true_and] at hx
+  simp only [Set.mem_sdiff, Set.mem_univ, Set.mem_singleton_iff, true_and] at hx
   obtain ⟨φ, hφ, hda⟩ := refine_seq_uniformity x y hxy hx
   have hxy' : Filter.Tendsto (x ∘ φ) Filter.atTop (nhds y) :=
     Filter.Tendsto.comp hxy <| StrictMono.tendsto_atTop hφ
@@ -144,7 +154,7 @@ lemma exists_match_fun_of_exists_accPt_tietze [TietzeExtension.{u, v} M]
       rw [isClosed_compl_iff]
       exact hU
     have hD : IsClosed D := IsClosed.union hcxy hcmb
-    let g : D → M := fun a ↦ if a = y then q else
+    classical let g : D → M := fun a ↦ if a = y then q else
       if hn : ∃ n, a = x (φ n) then p (Classical.choose hn) else q
     have hgy : g ⟨y, by grind⟩ = q := by simp [g]
     have hgx : ∀ n, g ⟨x (φ n), by grind⟩ = p n := by

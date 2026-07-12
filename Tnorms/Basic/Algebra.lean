@@ -1,14 +1,32 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
+
 import Mathlib
 import Tnorms.Util.ZeroOne
 
-
-
-/-
+/-!
 The goal of this file is to define some properties that T-norms might possess and prove
   relationships between these properties.  See (Triangular Norms I, Sec 6) for an outline
   of what we want to prove.
--/
 
+TODO:
+  * General proof cleanup
+  * File docstring
+  * Use the mathlib standard typeclasses and not our abbrevs
+  * Place the new typeclasses under the defs file
+  * Generate additive version when applicable
+  * Weaken LinearOrder (and other) typeclass assumptions when possible
+  * Redefine ConditionalCancellative to work with noncommutative things?
+    Or make it explicitly commutative by adding a left and right property to the def
+  * Prove more relations between things here.
+    * Prove that ConditionalCancellative + NoZeroDivisors ↔ IsCancelMulZero (under MulZeroClass M)
+    * In general, just start with a single typeclass and think about all the implications.
+      Be more structured
+
+-/
 
 abbrev StrictlyMonotone := MulPosStrictMono
 abbrev Cancellative := IsCancelMulZero
@@ -16,14 +34,47 @@ abbrev Cancellative := IsCancelMulZero
 class ConditionalCancellative (M : Type*) [Mul M] [Zero M] where
   cancel_of_mul_ne_zero : ∀ {p q r : M}, p * r ≠ 0 → p * q = p * r → q = r
 
+
+-- section NotCancel
+
+-- variable {M : Type*} [Mul M] [Zero M]
+
+-- instance [ConditionalCancellative M] [NoZeroDivisors M] : IsCancelMulZero M where
+--   mul_left_cancel_of_ne_zero := by
+--     intro a ha b c h
+--     simp only at h
+--     by_cases! hbc : b = 0 ∧ c = 0
+--     · rw [hbc.1, hbc.2]
+--     refine ConditionalCancellative.cancel_of_mul_ne_zero ?_ h
+--     contrapose! ha
+--     rw [ha] at h
+--     apply NoZeroDivisors.eq_zero_or_eq_zero_of_mul_eq_zero at h
+--     apply NoZeroDivisors.eq_zero_or_eq_zero_of_mul_eq_zero at ha
+--     tauto
+--   mul_right_cancel_of_ne_zero := by
+--     sorry
+
+-- variable {M : Type*}
+
+-- instance [MulZeroClass M] [IsCancelMulZero M] : NoZeroDivisors M := inferInstance
+
+-- instance [MulZeroClass M] [IsCancelMulZero M] : ConditionalCancellative M where
+--   cancel_of_mul_ne_zero := by
+--     intro a b c hac h
+
+--     sorry
+
+-- end NotCancel
+
+@[mk_iff]
 class MulArchimedeanDualWithZero (M : Type*) [CommMonoidWithZero M] [PartialOrder M] where
   arch : ∀ {x y : M}, 0 < x → y < 1 → ∃ n : ℕ, y ^ n < x
 
-lemma archimedean_iff {M : Type*} [CommMonoidWithZero M] [PartialOrder M] :
-    MulArchimedeanDualWithZero M ↔ ∀ {x y : M}, 0 < x → y < 1 → ∃ n : ℕ, y ^ n < x := by
-  constructor
-  · exact fun a x y a_1 a_2 ↦ MulArchimedeanDualWithZero.arch a_1 a_2
-  · exact fun a ↦ { arch := a}
+-- lemma archimedean_iff {M : Type*} [CommMonoidWithZero M] [PartialOrder M] :
+--     MulArchimedeanDualWithZero M ↔ ∀ {x y : M}, 0 < x → y < 1 → ∃ n : ℕ, y ^ n < x := by
+--   constructor
+--   · exact fun a x y a_1 a_2 ↦ MulArchimedeanDualWithZero.arch a_1 a_2
+--   · exact fun a ↦ { arch := a}
 
 lemma npow_tendsto_bot {M : Type*} [TopologicalSpace M] [PartialOrder M] [OrderBot M]
     [OrderTopology M] [CommMonoidWithZero M] [IsOrderedMonoid M] [OneTop M]
@@ -63,7 +114,10 @@ instance {M : Type*} [PartialOrder M] [CommMonoidWithZero M] [IsOrderedMonoid M]
 
 
 instance {M : Type*} [Preorder M] [CommMonoidWithZero M] [StrictlyMonotone M] :
-    PosMulStrictMono M := by rw [posMulStrictMono_iff_mulPosStrictMono]; simp_all
+    PosMulStrictMono M := by
+  rw [posMulStrictMono_iff_mulPosStrictMono]
+  infer_instance
+
 instance {M : Type*} [LinearOrder M] [CommMonoidWithZero M] [IsOrderedMonoid M]
     [ZeroLEOneClass M] [StrictlyMonotone M] : IsLeftCancelMulZero M where
   mul_left_cancel_of_ne_zero := by
@@ -72,18 +126,18 @@ instance {M : Type*} [LinearOrder M] [CommMonoidWithZero M] [IsOrderedMonoid M]
     intro q r hqr
     simp only at hqr
     wlog h : q ≤ r
-    · push_neg at h
-      symm at hqr
-      specialize this hp hqr (le_of_lt h)
+    · push Not at h
+      specialize this hp hqr.symm (le_of_lt h)
       rw [this]
     · refine eq_of_le_of_not_lt h ?_
       contrapose! hqr
       exact ne_of_lt <| mul_lt_mul_of_pos_left hqr hp
+
 instance {M : Type*} [LinearOrder M] [CommMonoidWithZero M] [IsOrderedMonoid M]
     [ZeroLEOneClass M] [StrictlyMonotone M] : Cancellative M := by
   rw [Cancellative, isCancelMulZero_iff]
   constructor
-  · exact instIsLeftCancelMulZeroOfIsOrderedMonoidOfZeroLEOneClassOfStrictlyMonotone
+  · infer_instance
   · exact IsLeftCancelMulZero.to_isRightCancelMulZero
 
 
@@ -148,7 +202,7 @@ theorem arch_iff_lim_prop {M : Type*} [PartialOrder M] [CommMonoidWithZero M] [T
     Filter.Tendsto (p ^ ·) Filter.atTop (nhds 0) := by
   constructor
   · intro _ p hp0 hp1
-    simp only [tendsto_order, Filter.eventually_atTop, ge_iff_le, gt_iff_lt]
+    simp only [tendsto_order, Filter.eventually_atTop, gt_iff_lt]
     constructor
     · intro q hq
       use 1
@@ -170,9 +224,8 @@ theorem arch_iff_lim_prop {M : Type*} [PartialOrder M] [CommMonoidWithZero M] [T
       grind [pow_one]
     · rw [← pos_iff_ne_zero'] at hy₀
       specialize h hy₀ hy
-      simp only [tendsto_order, Filter.eventually_atTop, ge_iff_le, gt_iff_lt] at h
-      apply And.right at h
-      obtain ⟨n, hn⟩ := h x hx
+      simp only [tendsto_order, Filter.eventually_atTop, gt_iff_lt] at h
+      obtain ⟨n, hn⟩ := h.2 x hx
       use n
       grind
 

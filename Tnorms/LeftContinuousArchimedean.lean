@@ -1,8 +1,20 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
+
 import Mathlib
 import Tnorms.Util.Mathlib
 import Tnorms.Basic.ContinuousMul
 import Tnorms.Basic.Algebra
 
+/-!
+TODOs:
+  * General proof cleanup
+  * File docstring
+  * Weaken typeclass assumptions?
+-/
 
 lemma eq_one_of_anti_of_tendsto_one {M : Type*} [LinearOrder M] [TopologicalSpace M]
     [CommMonoid M] [OneTop M] [OrderTopology M]
@@ -17,6 +29,7 @@ theorem right_cont_one {M : Type*} [LinearOrder M] [TopologicalSpace M] [CommMon
     (hxt : Filter.Tendsto x Filter.atTop (nhds 1)) (hyt : Filter.Tendsto y Filter.atTop (nhds q)) :
     Filter.Tendsto (fun n ↦ (x n) * (y n)) Filter.atTop (nhds q) := by
   simp [eq_one_of_anti_of_tendsto_one hax hxt, hyt]
+
 theorem right_cont_one' {M : Type*} [LinearOrder M] [TopologicalSpace M] [CommMonoid M]
     [OneTop M] [OrderTopology M] (q : M) (x y : ℕ → M) (hax : Antitone x)
     (hxt : Filter.Tendsto x Filter.atTop (nhds 1)) (hyt : Filter.Tendsto y Filter.atTop (nhds q)) :
@@ -28,7 +41,7 @@ theorem cont_zero {M : Type*} [PartialOrder M] [TopologicalSpace M] [CommMonoidW
     (q : M) (x y : ℕ → M) (hxt : Filter.Tendsto x Filter.atTop (nhds 0))
     (hyt : Filter.Tendsto y Filter.atTop (nhds q)) :
     Filter.Tendsto (fun n ↦ (x n) * (y n)) Filter.atTop (nhds 0) := by
-  simp only [tendsto_order, Filter.eventually_atTop, ge_iff_le, gt_iff_lt] at hxt hyt ⊢
+  simp only [tendsto_order, Filter.eventually_atTop, gt_iff_lt] at hxt hyt ⊢
   obtain ⟨hx1, hx2⟩ := hxt
   obtain ⟨hy1, hy2⟩ := hyt
   constructor
@@ -93,7 +106,7 @@ theorem mul_lim_le_lim_mul {M : Type*} [LinearOrder M] [CommMonoid M] [Topologic
     (hx : Filter.Tendsto x Filter.atTop (nhds p)) (hy : Filter.Tendsto y Filter.atTop (nhds q))
     (hmul : Filter.Tendsto (fun n ↦ (x n) * (y n)) Filter.atTop (nhds a)) : p * q ≤ a := by
   by_contra! h
-  simp only [tendsto_order, Filter.eventually_atTop, ge_iff_le, gt_iff_lt] at hmul
+  simp only [tendsto_order, Filter.eventually_atTop, gt_iff_lt] at hmul
   apply And.right at hmul
   obtain ⟨n, hn⟩ := hmul _ h
   specialize hn n (by rfl)
@@ -105,8 +118,8 @@ theorem mul_lim_le_lim_mul {M : Type*} [LinearOrder M] [CommMonoid M] [Topologic
 
 
 theorem rightCont_of_leftCont_arch (M : Type*) [CompleteLinearOrder M]
-    [CommMonoidWithZero M] [TopologicalSpace M] [DenselyOrdered M]
-    [FuzzyLogic M] [MulArchimedeanDualWithZero M] : RightContinuousMul M := by
+    [TopologicalSpace M] [DenselyOrdered M] [Tnorm M]
+    [IsFuzzyLogic M] [MulArchimedeanDualWithZero M] : RightContinuousMul M := by
   by_cases! hnt : ¬Nontrivial M
   · rw [not_nontrivial_iff_subsingleton] at hnt
     refine RightContinuousMul.mk ?_
@@ -143,7 +156,7 @@ theorem rightCont_of_leftCont_arch (M : Type*) [CompleteLinearOrder M]
     rw [pow_add, pow_add]
     refine mul_le_mul_left ?_ _
     have ha := tendsto_atTop_iInf (Antitone.mul' hax hay)
-    simp only [tendsto_order, Filter.eventually_atTop, ge_iff_le, gt_iff_lt] at hx hy
+    simp only [tendsto_order, Filter.eventually_atTop, gt_iff_lt] at hx hy
     obtain ⟨i, hi⟩ := hx.2 (z n ^ u n) (pow_sSup_gt_gt _ hp0 hp1 _ n (by grind))
     obtain ⟨j, hj⟩ := hy.2 (z n ^ v n) (pow_sSup_gt_gt _ hq0 hq1 _ n (by grind))
     specialize hi (i ⊔ j) (by grind)
@@ -168,7 +181,7 @@ theorem rightCont_of_leftCont_arch (M : Type*) [CompleteLinearOrder M]
     rw [show (1 : M) = 1 * 1 by norm_num]
     exact left_cont z z 1 1 (StrictMono.monotone hmz) (StrictMono.monotone hmz) hz hz
   have hn : ∃ n, p * q < a * (z n) ^ 2 := by
-    simp only [tendsto_order, Filter.eventually_atTop, ge_iff_le, gt_iff_lt] at haz2
+    simp only [tendsto_order, Filter.eventually_atTop, gt_iff_lt] at haz2
     apply And.left at haz2
     obtain ⟨m, hm⟩ := haz2 (p * q) hapq
     specialize hm m (by rfl)
@@ -180,8 +193,7 @@ theorem rightCont_of_leftCont_arch (M : Type*) [CompleteLinearOrder M]
   grind
 
 instance cont_of_leftCont_arch {M : Type*} [CompleteLinearOrder M]
-    [CommMonoidWithZero M] [TopologicalSpace M] [DenselyOrdered M]
-    [FuzzyLogic M] [MulArchimedeanDualWithZero M] : ContinuousMul M := by
+    [TopologicalSpace M] [DenselyOrdered M] [Tnorm M]
+    [IsFuzzyLogic M] [MulArchimedeanDualWithZero M] : ContinuousMul M := by
   have := rightCont_of_leftCont_arch M
-  exact
-    instContinuousMulOfFirstCountableTopologyOfOrderTopologyOfIsOrderedMonoidOfLeftContinuousMulOfRightContinuousMul
+  infer_instance

@@ -1,4 +1,16 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
 import Mathlib
+
+/-!
+TODOs:
+  * General proof cleanup
+  * Some of these been added to Mathlib. (Look at {Left,Right}OrdContinuous)
+  * Can we weaken the typeclass assumptions?
+-/
 
 variable {α β : Type*}
     [CompleteLinearOrder α] [CompleteLattice β]

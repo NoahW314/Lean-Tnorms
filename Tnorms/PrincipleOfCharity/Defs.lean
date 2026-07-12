@@ -1,11 +1,20 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
+
 import Mathlib
 import Tnorms.Basic.Defs
 
+/-!
+TODOs:
+  * General proof cleanup
+  * File docstring
+-/
 
 
-
-variable {M : Type*} [CommMonoidWithZero M] [CompleteLinearOrder M]
-    [UniformSpace M] [FuzzyLogic M]
+variable {M : Type*} [CompleteLinearOrder M] [UniformSpace M] [Tnorm M] [IsFuzzyLogic M]
 variable {X : Type*} [UniformSpace X]
 
 open Classical in
@@ -20,14 +29,13 @@ abbrev PrincipleOfCharity (f : X → M) (U : Set (X × X)) : M :=
 def PrincipleOfCharityAlmostTrue (f : X → M) : Prop :=
   ∀ p < (1 : M), ∃ U ∈ uniformity X, p ≤ PrincipleOfCharity f U
 
-def IsCharitableOn (X : Type*) [UniformSpace X] (M : Type*)
-    [CommMonoidWithZero M] [CompleteLinearOrder M] [UniformSpace M]
-    [FuzzyLogic M] : Prop :=
+def IsCharitableOn (X M : Type*) [UniformSpace X]
+    [CompleteLinearOrder M] [UniformSpace M] [Tnorm M] [IsFuzzyLogic M] : Prop :=
   ∀ f : X → M, UniformContinuous f → PrincipleOfCharityAlmostTrue f
 
 
 -- Proposition 1
-omit [UniformSpace X] in
+omit [UniformSpace X] [IsFuzzyLogic M] in
 theorem poc_anti (f : X → M) : Antitone (PrincipleOfCharity f) := by
   intro U V h
   simp [PrincipleOfCharity]
@@ -43,10 +51,10 @@ theorem poc_anti (f : X → M) : Antitone (PrincipleOfCharity f) := by
 
 -- Theorem 8
 theorem charitableOn_of_charitableOn {M N : Type*}
-    [CommMonoidWithZero M] [CommMonoidWithZero N]
     [CompleteLinearOrder M] [CompleteLinearOrder N]
     [UniformSpace M] [UniformSpace N]
-    [FuzzyLogic M] [FuzzyLogic N] (e : M ≃*o N) (h : IsCharitableOn X M) :
+    [Tnorm M] [Tnorm N]
+    [IsFuzzyLogic M] [IsFuzzyLogic N] (e : M ≃*o N) (h : IsCharitableOn X M) :
     IsCharitableOn X N := by
   intro f hf
   let g : X → M := e.symm ∘ f
@@ -68,10 +76,10 @@ theorem charitableOn_of_charitableOn {M N : Type*}
   exact h
 
 theorem charitableOn_iff_charitableOn {M N : Type*}
-    [CommMonoidWithZero M] [CommMonoidWithZero N]
     [CompleteLinearOrder M] [CompleteLinearOrder N]
     [UniformSpace M] [UniformSpace N]
-    [FuzzyLogic M] [FuzzyLogic N] (e : M ≃*o N) :
+    [Tnorm M] [Tnorm N]
+    [IsFuzzyLogic M] [IsFuzzyLogic N] (e : M ≃*o N) :
     IsCharitableOn X M ↔ IsCharitableOn X N := by
   constructor
   · exact charitableOn_of_charitableOn e

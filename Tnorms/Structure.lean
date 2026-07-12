@@ -1,9 +1,22 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
+
 import Mathlib
 import Tnorms.Basic.ContinuousAlgebra
 import Tnorms.Examples
 import Tnorms.PseudoInverse
 import Tnorms.RealPow
 import Tnorms.LeftContinuousArchimedean
+
+/-!
+TODOs:
+  * General proof cleanup
+  * File docstring
+  * Weaken typeclasses?
+-/
 
 open RealPow ENNReal
 
@@ -16,9 +29,11 @@ abbrev pow_map (p : M) (q : N) (a : ENNReal) :
   M → N := ((fun (r : ENNReal) ↦ q ^ r) ∘ (fun r ↦ a * r)) ∘
   (fun (r : ENNReal) ↦ p ^ r)⁻¹ᵃ
 
-variable
-  [TopologicalSpace M] [DenselyOrdered M] [FuzzyLogic M] [MulArchimedeanDualWithZero M]
-  [TopologicalSpace N] [DenselyOrdered N] [FuzzyLogic N] [MulArchimedeanDualWithZero N]
+variable {M N : Type*}
+  [TopologicalSpace M] [CompleteLinearOrder M] [DenselyOrdered M] [Tnorm M] [IsFuzzyLogic M]
+    [MulArchimedeanDualWithZero M]
+  [TopologicalSpace N] [CompleteLinearOrder N] [DenselyOrdered N] [Tnorm N] [IsFuzzyLogic N]
+    [MulArchimedeanDualWithZero N]
 
 
 theorem pow_map_bij {p : M} {q : N} {a : ENNReal}
@@ -65,7 +80,8 @@ lemma rpow_pseudoInvAnti_strictAnti {p : M}  (hpnt : IsNontrivial p) :
   · simp [rpow_top p hpnt.2, zero_eq_bot]
   · simp [one_eq_top]
 
-omit [TopologicalSpace N] [DenselyOrdered N] [MulArchimedeanDualWithZero N]
+-- TODO: should this be moved
+omit [DenselyOrdered N] [MulArchimedeanDualWithZero N] [IsFuzzyLogic N]
 lemma lt_rpow_mul_pseudoInvAnti {p x : M} {q : N} {a : ENNReal}
     (hpnt : IsNontrivial p) (ha0 : a ≠ 0) (hat : a ≠ ⊤)
     (h : a⁻¹ * ((fun (r : ℝ≥0∞) ↦ q ^ r)⁻¹ᵃ ⊥) = (fun (r : ℝ≥0∞) ↦ p ^ r)⁻¹ᵃ ⊥)
@@ -123,11 +139,11 @@ def pow_iso {p : M} {q : N} {a : ENNReal}
       refine rpow_right_strictAntiOn' _ hqnt ?_ ?_ ?_
       · simp only [ne_eq, Set.preimage_setOf_eq, Set.mem_setOf_eq]
         rw [eq_bot_iff]
-        push_neg
+        push Not
         exact lt_rpow_mul_pseudoInvAnti hpnt ha0 hat h (by grind)
       · simp only [ne_eq, Set.preimage_setOf_eq, Set.mem_setOf_eq]
         rw [eq_bot_iff]
-        push_neg
+        push Not
         exact lt_rpow_mul_pseudoInvAnti hpnt ha0 hat h (by grind)
       · refine ENNReal.mul_lt_mul_right ha0 hat ?_
         exact rpow_pseudoInvAnti_strictAnti hpnt hxy
@@ -139,7 +155,7 @@ def pow_iso {p : M} {q : N} {a : ENNReal}
 
 lemma rpow_pseudoInvAnti_bot_ne_zero {p : M} (hp : p ≠ 0) : (fun r : ℝ≥0∞ ↦ p ^ r)⁻¹ᵃ ⊥ ≠ 0 := by
   rw [← bot_eq_zero, ne_eq, eq_bot_iff]
-  push_neg
+  push Not
   rw [pseudoInvAnti, lt_sSup_iff]
   rw [← pos_iff_ne_zero', zero_eq_bot] at hp
   use 1
@@ -148,7 +164,7 @@ lemma rpow_pseudoInvAnti_bot_ne_zero {p : M} (hp : p ≠ 0) : (fun r : ℝ≥0�
 lemma rpow_pseudoInvAnti_bot_ne_top [Nilpotent M] {p : M} (hp1 : p ≠ 1) :
     (fun r : ℝ≥0∞ ↦ p ^ r)⁻¹ᵃ ⊥ ≠ ⊤ := by
   rw [ne_eq, eq_top_iff, pseudoInvAnti]
-  push_neg
+  push Not
   obtain ⟨n, hn⟩ := Nilpotent.nilpt p hp1
   refine lt_of_le_of_lt ?_ (ENNReal.natCast_lt_top n)
   refine sSup_le ?_
@@ -158,33 +174,40 @@ lemma rpow_pseudoInvAnti_bot_ne_top [Nilpotent M] {p : M} (hp1 : p ≠ 1) :
   rw [← zero_eq_bot, ← hn, ← RatPow.qpow_eq_npow, ← rpow_eq_qpow]
   exact rpow_right_anti p <| by simp [le_of_lt hnx]
 
-theorem iso_luk_of_nilpt (M : Type*) [TopologicalSpace M] [CommMonoidWithZero M]
-    [CompleteLinearOrder M] [DenselyOrdered M] [FuzzyLogic M] [Nilpotent M] [Nontrivial M] :
-    Nonempty (M ≃*o Tnorm.LukTnorm) := by
-  obtain ⟨q, hq⟩ := exists_between (zero_lt_one' Tnorm.LukTnorm)
+-- TODO: since I can't weaken typeclasses here (?), anything which only feeds into here can
+--  assume any of these things indiscriminately.  In particular, check if RatPow and RealPow
+--  are used elsewhere.  If not, then their current level of generalization is fine.
+theorem iso_luk_of_nilpt (M : Type*) [TopologicalSpace M] [CompleteLinearOrder M]
+    [DenselyOrdered M] [Tnorm M] [IsFuzzyLogic M] [Nilpotent M] [Nontrivial M] :
+    Nonempty (@OrderMonoidIso M unitInterval _ _ _ Tnorm.lukMul) := by
+  obtain ⟨q, hq⟩ := exists_between (zero_lt_one' unitInterval)
   obtain ⟨p, hp⟩ := exists_between (zero_lt_one' M)
   have hpnt : IsNontrivial p := by grind
   have hqnt : IsNontrivial q := by grind
-  let a : ℝ≥0∞ := ((fun r ↦ q ^ r)⁻¹ᵃ ⊥) * ((fun r ↦ p ^ r)⁻¹ᵃ ⊥)⁻¹
+  let a : ℝ≥0∞ :=
+    ((fun r : ℝ≥0∞ ↦ (@instRealPow unitInterval Tnorm.lukMonoid _).pow q r)⁻¹ᵃ ⊥) *
+    ((fun r ↦ p ^ r)⁻¹ᵃ ⊥)⁻¹
   have ha0 : a ≠ 0 := by
     simp only [ne_eq, mul_eq_zero, ENNReal.inv_eq_zero, not_or, a]
     constructor
-    · exact rpow_pseudoInvAnti_bot_ne_zero hqnt.1
+    · exact @rpow_pseudoInvAnti_bot_ne_zero unitInterval _ _ _ Tnorm.lukTnorm _ _ _ hqnt.1
     · exact rpow_pseudoInvAnti_bot_ne_top hpnt.2
   have hat : a ≠ ⊤ := by
-    simp [ne_eq, mul_eq_top, inv_eq_top, ENNReal.inv_eq_zero, a,
-      rpow_pseudoInvAnti_bot_ne_zero, hqnt.1, hpnt.1,
-      rpow_pseudoInvAnti_bot_ne_top, hpnt.2, hqnt.2]
-  have h : a⁻¹ * ((fun r ↦ q ^ r)⁻¹ᵃ ⊥) = (fun r ↦ p ^ r)⁻¹ᵃ ⊥ := by
+    simp only [ne_eq, mul_eq_top, inv_eq_top, hpnt.1, not_false_eq_true,
+      rpow_pseudoInvAnti_bot_ne_zero, and_false, ENNReal.inv_eq_zero, hpnt.2,
+      rpow_pseudoInvAnti_bot_ne_top, and_true, false_or, a]
+    exact @rpow_pseudoInvAnti_bot_ne_top unitInterval _ _ _ Tnorm.lukTnorm _ _ _ _ hqnt.2
+  have h : a⁻¹ * ((fun r : ℝ≥0∞ ↦ (@instRealPow unitInterval Tnorm.lukMonoid _).pow q r)⁻¹ᵃ ⊥) =
+      (fun r ↦ p ^ r)⁻¹ᵃ ⊥ := by
     simp [a]
     rw [ENNReal.mul_inv, inv_inv, mul_comm, ENNReal.mul_inv_cancel_left]
-    · exact rpow_pseudoInvAnti_bot_ne_zero hqnt.1
-    · exact rpow_pseudoInvAnti_bot_ne_top hqnt.2
+    · exact @rpow_pseudoInvAnti_bot_ne_zero unitInterval _ _ _ Tnorm.lukTnorm _ _ _ hqnt.1
+    · exact @rpow_pseudoInvAnti_bot_ne_top unitInterval _ _ _ Tnorm.lukTnorm _ _ _ _ hqnt.2
     · simp_rw [ne_eq, ENNReal.inv_eq_top, ← ne_eq]
       left
-      exact rpow_pseudoInvAnti_bot_ne_zero hqnt.1
+      exact @rpow_pseudoInvAnti_bot_ne_zero unitInterval _ _ _ Tnorm.lukTnorm _ _ _ hqnt.1
     · simp_rw [ne_eq, ENNReal.inv_eq_zero, ← ne_eq]
       right
       exact rpow_pseudoInvAnti_bot_ne_top hpnt.2
-  use pow_iso hpnt hqnt ha0 hat h
+  use @pow_iso M unitInterval _ _ _ _ _ _ _ _ _ Tnorm.lukTnorm _ _ _ _ _ hpnt hqnt ha0 hat h
   simp

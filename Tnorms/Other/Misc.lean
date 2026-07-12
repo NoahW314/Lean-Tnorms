@@ -1,146 +1,93 @@
-import Tnorms.Defs
-import Tnorms.Basic
-import Tnorms.Examples
-import Tnorms.Order
-import Tnorms.Algebra
-import Tnorms.Isomorphism
+import Mathlib
+import Tnorms.Basic.Algebra
+import Tnorms.Util.Mathlib
+-- import Tnorms.Defs
+-- import Tnorms.Basic
+-- import Tnorms.Examples
+-- import Tnorms.Order
+-- import Tnorms.Algebra
+-- import Tnorms.Isomorphism
 
 
-import Mathlib.Topology.UnitInterval
 
-open unitInterval
-open Classical
-
-
-variable {T : Tnorm}
-
--- Proposition 1.9 (i)
-theorem diag_min (h: ∀ p : I, T.mul p p = p) : T = ⊤ := by
-  rw [Tnorm.min_top]
-  ext p q
-  rw [Tnorm.min_tnorm_def]
-  wlog hpq : p ≤ q
-  push_neg at hpq
-  specialize this h q p (le_of_lt hpq)
-  rw [T.mul_comm, min_comm]; exact this
-
-  rw [min_eq_left hpq]; apply Subtype.coe_inj.mpr
-  apply antisymm (T.mul_le_left p q)
-  nth_rw 1 [← h p]
-  apply T.mul_le_mul_left; exact hpq
-
-
--- Proposition 1.9 (ii)
-theorem diag_drastic (h : ∀ p : I, p ≠ 1 → T.mul p p = 0) : T = ⊥ := by
-  rw [Tnorm.drastic_bot]
-  ext p q; apply Subtype.coe_inj.mpr
-  by_cases hpq : p = 1 ∨ q = 1
-  simp only [Tnorm.DrasticTnorm, hpq, ↓reduceIte]
-  by_cases hp : p = 1
-  rw [hp, T.one_mul, min_eq_right]; exact q.2.2
-  simp only [hp, false_or] at hpq
-  rw [hpq, T.mul_one, min_eq_left]; exact p.2.2
-
-  simp only [Tnorm.DrasticTnorm, hpq, ↓reduceIte]
-  wlog hpql : p ≤ q
-  push_neg at hpql; apply le_of_lt at hpql
-  specialize this h q p ?_ hpql
-  push_neg; symm; push_neg at hpq; exact hpq
-  rw [T.mul_comm]; exact this
-
-  push_neg at hpq
-  apply Subtype.coe_inj.mp
-  apply antisymm ?_ (T.mul p q).2.1
-  calc T.mul p q
-    _ ≤ T.mul q q := by apply T.mul_le_mul_right; exact hpql
-    _ = 0 := by apply h q hpq.2
+variable {M : Type*} [CommMonoidWithZero M] [LinearOrder M]
+  [IsOrderedMonoid M] [OneTop M]
 
 
 -- Proposition 2.3 (i)
-theorem idpt_iff_min (a : I) : T.mul a a = a ↔ ∀ p : I, a ≤ p → T.mul a p = a ⊓ p := by
-  constructor; intro h p hap
-  rw [min_eq_left hap]
-  apply antisymm (T.mul_le_left a p)
-  nth_rw 1 [← h]
-  apply T.mul_le_mul_left; exact hap
+theorem idpt_iff_min (a : M) : a * a = a ↔ ∀ p : M, a ≤ p → a * p = min a p := by
+  constructor
+  · intro h p hap
+    rw [min_eq_left hap]
+    refine le_antisymm (mul_le_left _ _) ?_
+    nth_rw 1 [← h]
+    exact mul_le_mul_right hap _
+  · intro h
+    specialize h a (by rfl)
+    rw [h, min_self]
 
-  intro h; specialize h a ?_; rfl
-  rw [h, min_self]
+-- Proposition 1.9 (i)
+theorem diag_min (h: ∀ p : M, p * p = p) (p q : M) : p * q = min p q := by
+  wlog! hpq : p ≤ q generalizing p q
+  · grind [le_of_lt hpq]
+  · exact (idpt_iff_min p).mp (h p) q hpq
+
+-- Proposition 1.9 (ii)
+theorem diag_drastic (h : ∀ p : M, p ≠ 1 → p * p = 0) (p q : M) :
+    p * q = if p = 1 then q else if q = 1 then p else 0 := by
+  split_ifs
+  · grind
+  · grind
+  · rename_i hp1 hq1
+    wlog hpq : p ≤ q generalizing p q
+    · rw [mul_comm]
+      push_neg at hpq
+      exact this q p hq1 hp1 (le_of_lt hpq)
+    rw [← le_zero_iff_zero, ← h q hq1]
+    exact mul_le_mul_left hpq _
 
 -- Proposition 2.3 (ii)
-theorem idpt_iff_min' (T : ContinuousTnorm) (a : I) : T.mul a a = a ↔ ∀ p : I, T.mul a p = a ⊓ p := by
-  constructor; intro h p
-  by_cases hap : a ≤ p
-  exact (idpt_iff_min a).mp h p hap
-  push_neg at hap
-  let hc := T.cont
-  apply (cont_one_var T.toTnorm).mp at hc
-  specialize hc a
-  apply intermediate_value_univ 0 a at hc
-  rw [T.mul_zero, h] at hc
-  have hp : p ∈ Set.Icc 0 a := by
-    constructor; exact nonneg p
-    exact le_of_lt hap
-  apply hc at hp
-  simp only [Set.mem_range, Subtype.exists] at hp
-  obtain ⟨q', hqI, hpq⟩ := hp
-  nth_rw 1 [← hpq, ← T.mul_assoc, h, hpq, min_eq_right (le_of_lt hap)]
-
-  intro h; specialize h a
-  rw [h, min_self]
-
--- Remark 2.4 (iv)
-theorem le_nilpt (p q : I) : q ≤ p → (∃ n : ℕ, T.npow n p = 0) → (∃ m : ℕ, T.npow m q = 0) := by
-  intro hpq hp
-  obtain ⟨n, hp⟩ := hp
-  use n
-  apply le_zero_iff.mp
-  rw [← hp]
-  apply T.npow_le
-  exact hpq
+theorem idpt_iff_min' [TopologicalSpace M] [OrderTopology M] [ContinuousMul M]
+    [PreconnectedSpace M] (a : M) :
+    a * a = a ↔ ∀ p : M, a * p = min a p := by
+  constructor
+  · intro h p
+    by_cases! hap : a ≤ p
+    · exact (idpt_iff_min a).mp h p hap
+    · have hc := intermediate_value_univ 0 a (continuous_const_mul a)
+      simp [h] at hc
+      have hp : p ∈ Set.Icc 0 a := by grind [nonneg]
+      apply hc at hp
+      simp at hp
+      obtain ⟨q, hq⟩ := hp
+      rw [min_eq_right (le_of_lt hap), ← hq, ← mul_assoc, h]
+  · intro h
+    rw [h a, min_self]
 
 -- Remark 2.4 (v)
-def IsNilpotentI (T : Tnorm) (p : I) := IsNontrivial p ∧ ∃ n : ℕ, T.npow n p = 0
-theorem nilpt_els_interval : ∃ c : I, ({p : I | IsNilpotentI T p} = Set.Ioo 0 c) ∨
-  ({p : I | IsNilpotentI T p} = Set.Ioc 0 c) := by
-  let c := sSup {p : I | IsNilpotentI T p}
+theorem nilpt_els_interval {M : Type*} [CompleteLinearOrder M]
+    [CommMonoidWithZero M] [IsOrderedMonoid M] [OneTop M] : ∃ c : M,
+    (∀ p : M, IsNilpotent p ↔ p ≤ c) ∨ (∀ p : M, IsNilpotent p ↔ p < c) := by
+  let c := sSup {p : M | IsNilpotent p}
   use c
-  by_cases hc : ∃ n : ℕ, T.npow n c = 0
-  right
-  ext p; rw [Set.mem_Ioc]; constructor
-  intro hp; constructor
-  rw [Set.mem_setOf] at hp
-  apply And.left at hp; apply And.left at hp
-  apply unitInterval.pos_iff_ne_zero.mpr hp
-  apply le_sSup hp
-
-  intro hp; rw [Set.mem_setOf]; constructor; constructor
-  apply unitInterval.pos_iff_ne_zero.mp hp.1
-  apply unitInterval.lt_one_iff_ne_one.mp
-  apply lt_of_le_of_lt hp.2; apply unitInterval.lt_one_iff_ne_one.mpr
-  by_contra hc1
-  obtain ⟨n, hn⟩ := hc
-  rw [hc1, T.npow_I_one] at hn
-  exact one_ne_zero hn
-  apply le_nilpt c p hp.2 hc
+  by_cases! hc : IsNilpotent c
+  · left
+    intro p
+    constructor
+    · exact fun hp ↦ le_sSup hp
+    · exact fun hpc ↦ isNilpotent_monotone (nonneg p) hpc hc
+  · right
+    intro p
+    constructor
+    · intro hp
+      refine lt_of_le_of_ne (le_sSup hp) ?_
+      contrapose! hc
+      exact hc ▸ hp
+    · intro hpc
+      obtain ⟨q, hq, hpq⟩ := lt_sSup_iff.mp hpc
+      exact isNilpotent_monotone (nonneg p) (le_of_lt hpq) hq
 
 
-  left
-  ext p; rw [Set.mem_Ioo, Set.mem_setOf]; constructor
-  intro hp;  constructor
-  apply unitInterval.pos_iff_ne_zero.mpr hp.1.1
-  contrapose! hc
-  apply le_nilpt p c hc hp.2
-
-  intro hp; constructor; constructor
-  apply unitInterval.pos_iff_ne_zero.mp hp.1
-  apply unitInterval.lt_one_iff_ne_one.mp
-  apply lt_of_lt_of_le hp.2 (le_one c)
-  apply And.right at hp
-  apply lt_sSup_iff.mp at hp
-  obtain ⟨q, hp, hpq⟩ := hp
-  rw [Set.mem_setOf] at hp
-  apply le_nilpt q p (le_of_lt hpq) hp.2
 
 noncomputable def choose_subseq (A : Set ℕ) (hA : ∀ x : ℕ, ∃ y ∈ A, x < y) : ℕ → ℕ :=
   let rec n : ℕ → ℕ := fun k =>
@@ -306,55 +253,59 @@ lemma mono_or_anti_of_tendsto (a : I) (x : ℕ → I) (h : Filter.Tendsto x Filt
 
 
 -- Corollary 2.8
-theorem idpts_closed (h : ∀ a : I, ∀ x : ℕ → I, (Antitone x →
-  Filter.Tendsto (fun n => T.mul (x n) (x n)) Filter.atTop (nhds a) → T.mul a a = a)) :
-  IsClosed {a : I | T.mul a a = a} := by
-    apply closure_subset_iff_isClosed.mp
-    intro a ha; rw [Set.mem_setOf]
-    apply Metric.mem_closure_iff.mp at ha
-    let x : ℕ → I := fun n => Classical.choose (ha (1/(n+1)) (by exact Nat.one_div_pos_of_nat))
-    have hxid : ∀ n : ℕ, T.mul (x n) (x n) = (x n) := by
-      intro n
-      have h := (Classical.choose_spec (ha (1/(n+1)) (by exact Nat.one_div_pos_of_nat))).1
-      rw [Set.mem_setOf] at h
-      exact h
-    have hx : Filter.Tendsto x Filter.atTop (nhds a) := by
-      apply Metric.tendsto_atTop.mpr
-      intro ε he
-      obtain ⟨N, hN⟩ := exists_nat_one_div_lt he
-      use N; intro n hn
-      have hxn := (Classical.choose_spec (ha (1/(n+1)) (by exact Nat.one_div_pos_of_nat))).2
-      calc dist (x n) a
-        _ = dist a (x n) := by rw [dist_comm]
-        _ < 1/(n+1) := hxn
-        _ ≤ 1/(N+1) := by
-          apply div_le_div₀ (zero_le_one) (by rfl) (Nat.cast_add_one_pos N)
-          exact_mod_cast add_le_add_right hn 1
-        _ < ε := hN
-    obtain ⟨n, hn, hmax⟩ := mono_or_anti_of_tendsto a x hx
-    rcases hmax with hmx|hax
+theorem idpts_closed [TopologicalSpace M] (h : ∀ a : M, ∀ x : ℕ → M, 
+    (Antitone x → Filter.Tendsto (fun n => (x n) * (x n)) Filter.atTop (nhds a) → a * a = a)) :
+    IsClosed {a : M | a * a = a} := by
+  rw [← closure_subset_iff_isClosed]
+  intro a ha
+  simp only [Set.mem_setOf_eq] at ⊢ ha
+  
+  apply closure_subset_iff_isClosed.mp
+  intro a ha; rw [Set.mem_setOf]
+  apply Metric.mem_closure_iff.mp at ha
+  let x : ℕ → I := fun n => Classical.choose (ha (1/(n+1)) (by exact Nat.one_div_pos_of_nat))
+  have hxid : ∀ n : ℕ, T.mul (x n) (x n) = (x n) := by
+    intro n
+    have h := (Classical.choose_spec (ha (1/(n+1)) (by exact Nat.one_div_pos_of_nat))).1
+    rw [Set.mem_setOf] at h
+    exact h
+  have hx : Filter.Tendsto x Filter.atTop (nhds a) := by
+    apply Metric.tendsto_atTop.mpr
+    intro ε he
+    obtain ⟨N, hN⟩ := exists_nat_one_div_lt he
+    use N; intro n hn
+    have hxn := (Classical.choose_spec (ha (1/(n+1)) (by exact Nat.one_div_pos_of_nat))).2
+    calc dist (x n) a
+      _ = dist a (x n) := by rw [dist_comm]
+      _ < 1/(n+1) := hxn
+      _ ≤ 1/(N+1) := by
+        apply div_le_div₀ (zero_le_one) (by rfl) (Nat.cast_add_one_pos N)
+        exact_mod_cast add_le_add_right hn 1
+      _ < ε := hN
+  obtain ⟨n, hn, hmax⟩ := mono_or_anti_of_tendsto a x hx
+  rcases hmax with hmx|hax
 
-    apply antisymm (T.mul_le_left a a)
-    let hx' := Filter.Tendsto.comp hx (StrictMono.tendsto_atTop hn)
-    let hlub := isLUB_of_tendsto_atTop hmx hx'
-    apply (isLUB_le_iff hlub).mpr
-    rw [mem_upperBounds]
-    intro y hy; rw [Set.mem_range] at hy
-    obtain ⟨k, hy⟩ := hy; rw [← hy]
-    rw [Function.comp_apply, ← hxid (n k)]
-    suffices x (n k) ≤ a by apply T.mul_le_mul; exact this; exact this
-    apply Monotone.ge_of_tendsto hmx hx'
+  apply antisymm (T.mul_le_left a a)
+  let hx' := Filter.Tendsto.comp hx (StrictMono.tendsto_atTop hn)
+  let hlub := isLUB_of_tendsto_atTop hmx hx'
+  apply (isLUB_le_iff hlub).mpr
+  rw [mem_upperBounds]
+  intro y hy; rw [Set.mem_range] at hy
+  obtain ⟨k, hy⟩ := hy; rw [← hy]
+  rw [Function.comp_apply, ← hxid (n k)]
+  suffices x (n k) ≤ a by apply T.mul_le_mul; exact this; exact this
+  apply Monotone.ge_of_tendsto hmx hx'
 
 
 
-    apply h a (x ∘ n) hax
-    suffices ∀ k : ℕ, T.mul ((x ∘ n) k) ((x ∘ n) k) = x (n k) by
-      simp only [this]
-      suffices Filter.Tendsto (x ∘ n) Filter.atTop (nhds a) by exact this
-      apply Filter.Tendsto.comp hx
-      exact StrictMono.tendsto_atTop hn
-    intro k; rw [Function.comp_apply]
-    exact hxid (n k)
+  apply h a (x ∘ n) hax
+  suffices ∀ k : ℕ, T.mul ((x ∘ n) k) ((x ∘ n) k) = x (n k) by
+    simp only [this]
+    suffices Filter.Tendsto (x ∘ n) Filter.atTop (nhds a) by exact this
+    apply Filter.Tendsto.comp hx
+    exact StrictMono.tendsto_atTop hn
+  intro k; rw [Function.comp_apply]
+  exact hxid (n k)
 
 
 

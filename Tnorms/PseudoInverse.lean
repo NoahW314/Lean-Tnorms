@@ -1,8 +1,20 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
+
 import Mathlib
 import Tnorms.Util.ContinuousSup
 import Tnorms.Util.ZeroOne
 import Tnorms.Util.Mathlib
 
+/-!
+TODOs:
+  * General proof cleanup
+  * File docstring
+  * Weaken typeclass assumptions?
+-/
 
 variable {α β : Type*} [CompleteLinearOrder α] [CompleteLinearOrder β]
 
@@ -331,7 +343,7 @@ lemma pseudoInvAnti_add_le_mul [CommMonoidWithZero β]
       refine lt_of_le_of_ne (mul_le_mul' (le_of_lt hf) (le_of_lt hf')) ?_
       contrapose! haf
       unfold StrictAntiOn
-      push_neg
+      push Not
       have hat' : a' < ⊤ := by
         contrapose! hf'
         rw [top_le_iff] at hf'

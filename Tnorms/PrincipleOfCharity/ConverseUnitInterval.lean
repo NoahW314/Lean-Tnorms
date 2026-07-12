@@ -1,7 +1,19 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
+
 import Mathlib
 import Tnorms.Util.Mathlib
 import Tnorms.Util.DistFun
 import Tnorms.Util.Seq
+
+/-!
+TODOs:
+  * General proof cleanup
+  * File docstring
+-/
 
 variable {X : Type*} [MetricSpace X]
 
@@ -17,7 +29,7 @@ lemma exists_match_fun_of_exists_accPt_unitInterval
   rw [← Filter.principal_univ, accPt_principal_iff_clusterPt,
     ← mem_closure_iff_clusterPt, mem_closure_iff_seq_limit] at hy
   obtain ⟨x, hx, hxy⟩ := hy
-  simp only [Set.mem_diff, Set.mem_univ, Set.mem_singleton_iff, true_and] at hx
+  simp only [Set.mem_sdiff, Set.mem_univ, Set.mem_singleton_iff, true_and] at hx
   obtain ⟨φ, hφ, hda⟩ := refine_seq_uniformity x y hxy hx
   have hxy' : Filter.Tendsto (x ∘ φ) Filter.atTop (nhds y) :=
     Filter.Tendsto.comp hxy <| StrictMono.tendsto_atTop hφ
@@ -55,7 +67,6 @@ lemma exists_match_fun_of_exists_accPt_unitInterval
           rw [interpolate_right]
           exact hda (lt_add_one _)
         have hpn := Classical.choose_spec hn'
-        simp at hpn
         obtain ⟨hcn, hnc⟩ := hpn
         refine le_antisymm ?_ ?_
         · refine Nat.le_of_lt_succ ?_

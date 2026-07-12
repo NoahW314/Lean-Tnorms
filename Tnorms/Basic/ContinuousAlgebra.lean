@@ -1,11 +1,27 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
+
 import Mathlib
 import Tnorms.Basic.ContinuousMul
 import Tnorms.Basic.Algebra
 import Tnorms.Util.Mathlib
 
+/-!
+TODOs:
+  * Move typeclass defs to Defs file
+  * Prove things about the typeclass in an organized way
+  * General proof cleanup
+  * File docstring
+  * Weaken assumptions on typeclasses
+-/
+
 @[mk_iff]
 class Strict (M : Type*) [TopologicalSpace M] [CommMonoidWithZero M] [PartialOrder M] : Prop
   extends ContinuousMul M, StrictlyMonotone M
+
 class Nilpotent (M : Type*) [TopologicalSpace M] [CommMonoidWithZero M] [PartialOrder M] : Prop
     extends ContinuousMul M where
   nilpt : ∀ p : M, p ≠ 1 → IsNilpotent p
@@ -30,7 +46,7 @@ lemma idempt_iff_exists_pow_seq_tendsto {M : Type*} [PartialOrder M] [CommMonoid
   constructor
   · intro ha
     use a
-    simp only [tendsto_order, Filter.eventually_atTop, ge_iff_le, gt_iff_lt]
+    simp only [tendsto_order, Filter.eventually_atTop, gt_iff_lt]
     constructor
     all_goals intro b hab; use 1; grind [IsIdempotentElem.pow_eq]
   · intro ⟨p, hp⟩
@@ -38,8 +54,7 @@ lemma idempt_iff_exists_pow_seq_tendsto {M : Type*} [PartialOrder M] [CommMonoid
         Filter.Tendsto ((p ^ ·) * (p ^ ·)) Filter.atTop (nhds (a * a)) by
       exact tendsto_nhds_unique this.2 this.1
     constructor
-    · simp only [tendsto_order, Filter.eventually_atTop, ge_iff_le, gt_iff_lt,
-        Pi.mul_apply] at ⊢ hp
+    · simp only [tendsto_order, Filter.eventually_atTop, gt_iff_lt, Pi.mul_apply] at ⊢ hp
       obtain ⟨hp1, hp2⟩ := hp
       constructor
       · intro b hba
@@ -74,9 +89,8 @@ lemma exists_pow_tendsto {M : Type*} [TopologicalSpace M] [ConditionallyComplete
     exact pow_le_pow_left' hp0 n
 
 -- Proposition 2.15 (ii)
-instance {M : Type*} [TopologicalSpace M] [CompleteLinearOrder M]
-    [CommMonoidWithZero M] [Tnorm M]
-    [RightContinuousMul M] [ConditionalCancellative M] : MulArchimedeanDualWithZero M := by
+instance {M : Type*} [CompleteLinearOrder M] [TopologicalSpace M] [Tnorm M] [RightContinuousMul M]
+    [ConditionalCancellative M] : MulArchimedeanDualWithZero M := by
   rw [arch_iff_lim_prop]
   intro p hp0 hp1
   have hap : Antitone (p ^ ·) := pow_right_anti₀ (le_of_lt hp0) (le_of_lt hp1)
@@ -108,9 +122,8 @@ instance {M : Type*} [TopologicalSpace M] [CompleteLinearOrder M]
 
 
 -- Proposition 2.15 (i)
-instance {M : Type*} [TopologicalSpace M] [CompleteLinearOrder M]
-    [CommMonoidWithZero M] [Tnorm M]
-    [RightContinuousMul M] [NoNontrivialIdempotents M] : MulArchimedeanDualWithZero M := by
+instance {M : Type*} [CompleteLinearOrder M] [TopologicalSpace M] [Tnorm M] [RightContinuousMul M]
+    [NoNontrivialIdempotents M] : MulArchimedeanDualWithZero M := by
   rw [arch_iff_lim_prop]
   intro p hp0 hp1
   obtain ⟨q, hq⟩ := exists_pow_tendsto (le_of_lt hp0) (le_of_lt hp1)
@@ -145,7 +158,7 @@ variable (M : Type*) [LinearOrder M] [CommMonoidWithZero M] [TopologicalSpace M]
 
 theorem nilpt_of_noZeroDivisors (h : ¬ NoZeroDivisors M) : Nilpotent M := by
   rw [← isReduced_iff_noZeroDivisors, isReduced_iff] at h
-  push_neg at h
+  push Not at h
   obtain ⟨a, ha, ha0⟩ := h
   rw [← pos_iff_ne_zero'] at ha0
   refine Nilpotent.mk ?_
@@ -157,7 +170,7 @@ theorem nilpt_of_noZeroDivisors (h : ¬ NoZeroDivisors M) : Nilpotent M := by
   rw [← le_zero_iff_zero]
   grind [pow_mul, pow_le_pow_left']
 
-variable [OrderTopology M]  [PreconnectedSpace M] [Nontrivial M]
+variable [OrderTopology M] [PreconnectedSpace M] [Nontrivial M]
 
 theorem nilpt_tfae : [Nilpotent M, ¬ IsReduced M, ¬ NoZeroDivisors M, ¬ Strict M].TFAE := by
   tfae_have 2 → 3 := by simp [isReduced_iff_noZeroDivisors]
@@ -169,6 +182,7 @@ theorem nilpt_tfae : [Nilpotent M, ¬ IsReduced M, ¬ NoZeroDivisors M, ¬ Stric
     exact fun a ↦ isReduced_of_noZeroDivisors
   tfae_have 1 → 2 := by
     intro _
+    have : DenselyOrdered M := denselyOrdered_of_preconnectedSpace
     exact nilpt_el_of_nilpt M
   tfae_have 4 → 3 := by
     intro h
@@ -195,8 +209,8 @@ theorem nilpt_tfae : [Nilpotent M, ¬ IsReduced M, ¬ NoZeroDivisors M, ¬ Stric
           exact le_antisymm h <| mul_le_mul_left (le_of_lt hvw) u
         rw [pow_succ, ← mul_assoc, ih, mul_assoc, hz, huvw]
     rw [noZeroDivisors_iff]
-    push_neg
-    use u; use w
+    push Not
+    use u, w
     constructor; swap; constructor
     · exact ne_of_gt hu0
     · exact ne_of_gt <| lt_of_le_of_lt (nonneg v) hvw
@@ -282,7 +296,7 @@ theorem npow_right_inj (p : M) (n m : ℕ) (hp1 : p ≠ 1) (hpn : p ^ n ≠ 0)
     contrapose! h
     rw [h] at hpn
     contrapose! h
-    push_neg at hnm
+    push Not at hnm
     symm
     exact this m n hpn h (lt_of_le_of_ne hnm h)
   · symm

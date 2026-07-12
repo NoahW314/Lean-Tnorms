@@ -1,6 +1,18 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
+
 import Mathlib
 import Tnorms.RatPow
 
+/-!
+TODOs:
+  * General proof cleanup
+  * File docstring
+  * Weaken typeclass assumptions?
+-/
 
 namespace RealPow
 
@@ -24,7 +36,7 @@ theorem rpow_right_anti (p : M) : Antitone (fun (x : ℝ≥0∞) ↦ p ^ x) := b
 @[simp]
 lemma rpow_top [IsOrderedMonoid M] [OneTop M] [MulArchimedeanDualWithZero M]
     (p : M) (hp : p ≠ 1) : p ^ (⊤ : ℝ≥0∞) = 0 := by
-  simp only [rpow_def, le_top, Set.setOf_true, Set.image_univ, zero_eq_bot, sInf_eq_bot, gt_iff_lt,
+  simp only [rpow_def, le_top, Set.setOf_true, Set.image_univ, zero_eq_bot, sInf_eq_bot,
     Set.mem_range, exists_exists_eq_and]
   intro q hq
   suffices ∃ n : ℕ, p ^ n < q by
@@ -44,7 +56,8 @@ lemma one_rpow [OneTop M] (r : ℝ≥0∞) : (1 : M) ^ r = 1 := by
   · use 0
     simp
 
-variable [TopologicalSpace M] [DenselyOrdered M] [ContinuousMul M] [FuzzyLogic M]
+variable {M : Type*} [CompleteLinearOrder M] [TopologicalSpace M] [DenselyOrdered M] [Tnorm M]
+  [ContinuousMul M] [IsFuzzyLogic M]
 
 @[simp]
 theorem rpow_eq_qpow (p : M) (r : ℚ) : p ^ (ENNReal.ofReal r) = p ^ r := by
@@ -157,8 +170,7 @@ theorem rpow_right_seqContinuous (p : M) (hp0 : p ≠ 0) :
   by_cases! hpnt : ¬IsNontrivial p
   · simp_all [Continuous.seqContinuous continuous_const]
   intro x r hxt
-  simp only [tendsto_order, Filter.eventually_atTop, ge_iff_le, gt_iff_lt,
-    Function.comp_apply] at hxt ⊢
+  simp only [tendsto_order, Filter.eventually_atTop, gt_iff_lt, Function.comp_apply] at hxt ⊢
   constructor
   · intro q hq
     suffices ∃ s : ℝ≥0∞, r < s ∧ q < p ^ s by

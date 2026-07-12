@@ -1,11 +1,27 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
+
 import Mathlib
 import Tnorms.PrincipleOfCharity.Defs
 import Tnorms.Basic.ContinuousMul
 import Tnorms.Util.Mathlib
 
+/-!
+TODOs:
+  * General proof cleanup
+  * File docstring
+  * Fix the weird typeclass situation here (variable + omit stuff)
+-/
 
-private lemma aux_converge_ge {M : Type*} [UniformSpace M] [CommMonoidWithZero M] [CompleteLinearOrder M]
-    [CompactSpace M] [PreconnectedSpace M] [FuzzyLogic M]
+variable {M : Type*} [UniformSpace M] [CompleteLinearOrder M] [CompactSpace M] [PreconnectedSpace M]
+  [Tnorm M] [IsFuzzyLogic M]
+
+
+omit [CompactSpace M] [PreconnectedSpace M] in
+private lemma aux_converge_ge
     (p q r : ℕ → M) {p₀ q₀ : M} (hq : Monotone q) (hr : Monotone r)
     (hrt : Filter.Tendsto r Filter.atTop (nhds 1))
     (h : ∀ n, (r n) * (q n) ≤ (p n) ∧ (p n) ≤ (q n))
@@ -16,9 +32,9 @@ private lemma aux_converge_ge {M : Type*} [UniformSpace M] [CommMonoidWithZero M
   rw [one_mul] at ht
   exact le_of_tendsto_of_tendsto' ht hpt (by grind)
 
-private lemma aux_try_converge_eq {M : Type*} [UniformSpace M] [CommMonoidWithZero M] [CompleteLinearOrder M]
-    [CompactSpace M] [PreconnectedSpace M] [FuzzyLogic M] {U : Set (M × M)}
-    (hU : U ∈ uniformity M) (p q : ℕ → M) {p₀ : M} (h : ∀ n, (p n, q n) ∉ U)
+omit [CompactSpace M] [PreconnectedSpace M] [CompleteLinearOrder M] [Tnorm M] [IsFuzzyLogic M] in
+private lemma aux_try_converge_eq
+    {U : Set (M × M)} (hU : U ∈ uniformity M) (p q : ℕ → M) {p₀ : M} (h : ∀ n, (p n, q n) ∉ U)
     (hpt : Filter.Tendsto p Filter.atTop (nhds p₀))
     (hqt : Filter.Tendsto q Filter.atTop (nhds p₀)) :
     False := by
@@ -29,15 +45,15 @@ private lemma aux_try_converge_eq {M : Type*} [UniformSpace M] [CommMonoidWithZe
     apply nhds_le_uniformity
     exact hV
   specialize hpq hvn
-  simp only [Filter.mem_map, Filter.mem_atTop_sets, ge_iff_le, Set.mem_preimage] at hpq
+  simp only [Filter.mem_map, Filter.mem_atTop_sets, Set.mem_preimage] at hpq
   obtain ⟨n, hn⟩ := hpq
   specialize hn n (by rfl)
   specialize h n
   suffices (p n, q n) ∈ U by contradiction
   exact (comp_self_subset hVU hV) hn
 
-private lemma aux_refine_convergent {M : Type*} [UniformSpace M] [CommMonoidWithZero M] [CompleteLinearOrder M]
-    [CompactSpace M] [PreconnectedSpace M] [FuzzyLogic M] {U : Set (M × M)}
+omit [CompactSpace M] in
+private lemma aux_refine_convergent {U : Set (M × M)}
     (hU : U ∈ uniformity M) (p q r : ℕ → M) {p₀ q₀ : M} (hr : Monotone r)
     (hrt : Filter.Tendsto r Filter.atTop (nhds 1))
     (h : ∀ n, (p n, q n) ∉ U ∧ (r n) * (q n) ≤ (p n) ∧ (p n) ≤ (q n))
@@ -51,12 +67,13 @@ private lemma aux_refine_convergent {M : Type*} [UniformSpace M] [CommMonoidWith
     have := le_of_tendsto_of_tendsto' hpt hqt (by grind)
     grind
   by_contra! hpq
+  have : DenselyOrdered M := denselyOrdered_of_preconnectedSpace
   obtain ⟨z, hpz, hqz⟩ := exists_between hpq
   have hpt' := hpt; have hqt' := hqt
-  simp only [Filter.tendsto_iff_forall_eventually_mem, Filter.eventually_atTop, ge_iff_le] at hpt'
+  simp only [Filter.tendsto_iff_forall_eventually_mem, Filter.eventually_atTop] at hpt'
   specialize hpt' (Set.Iio z) <| IsOpen.mem_nhds isOpen_Iio (by grind)
   obtain ⟨N₁, hN₁⟩ := hpt'
-  simp only [Filter.tendsto_iff_forall_eventually_mem, Filter.eventually_atTop, ge_iff_le] at hqt'
+  simp only [Filter.tendsto_iff_forall_eventually_mem, Filter.eventually_atTop] at hqt'
   specialize hqt' (Set.Ioi z) <| IsOpen.mem_nhds isOpen_Ioi (by grind)
   obtain ⟨N₂, hN₂⟩ := hqt'
   let N := N₁ ⊔ N₂
@@ -74,8 +91,7 @@ private lemma aux_refine_convergent {M : Type*} [UniformSpace M] [CommMonoidWith
   · grind
 
 
-private lemma aux_refine_sequences {M : Type*} [UniformSpace M] [CommMonoidWithZero M]
-    [CompleteLinearOrder M] [CompactSpace M] [PreconnectedSpace M] [FuzzyLogic M]
+private lemma aux_refine_sequences
     {U : Set (M × M)} (hU : U ∈ uniformity M) (p q r : ℕ → M) (hr : Monotone r)
     (hrt : Filter.Tendsto r Filter.atTop (nhds 1))
     (h : ∀ n, (p n, q n) ∉ U ∧ (r n) * (q n) ≤ (p n) ∧ (p n) ≤ (q n)) :
@@ -87,16 +103,15 @@ private lemma aux_refine_sequences {M : Type*} [UniformSpace M] [CommMonoidWithZ
     (Filter.Tendsto.comp hrt <| StrictMono.tendsto_atTop <| StrictMono.comp hφ hψ) (by grind)
     (Filter.Tendsto.comp hp <| StrictMono.tendsto_atTop hψ) hq
 
-private lemma aux_refine_prod_to_two  {M : Type*} [UniformSpace M] [CommMonoidWithZero M]
-    [CompleteLinearOrder M] [CompactSpace M] [PreconnectedSpace M] [FuzzyLogic M] [Nontrivial M]
+private lemma aux_refine_prod_to_two [Nontrivial M]
     {U : Set (M × M)} (hU : U ∈ uniformity M) (p q : M → M)
     (h : ∀ r < 1, (p r, q r) ∉ U ∧ r * (q r) ≤ (p r) ∧ (p r) ≤ (q r)) :
     False := by
+  have : DenselyOrdered M := denselyOrdered_of_preconnectedSpace
   obtain ⟨r, hrm, hr, hrt⟩ := exists_seq_strictMono_tendsto' (zero_lt_one' M)
   exact aux_refine_sequences hU (p ∘ r) (q ∘ r) r (StrictMono.monotone hrm) hrt (by grind)
 
-private lemma aux_refine_uniformContinuous {M : Type*} [UniformSpace M] [CommMonoidWithZero M]
-    [CompleteLinearOrder M] [CompactSpace M] [PreconnectedSpace M] [FuzzyLogic M] [Nontrivial M]
+private lemma aux_refine_uniformContinuous [Nontrivial M]
     {U : Set (M × M)} (hU : U ∈ uniformity M)
     (h : ∀ r < 1, ∃ p : M × M, (p.1, p.2) ∉ U ∧ r * p.2 ≤ p.1 ∧ p.1 ≤ p.2) :
     False := by
@@ -112,12 +127,11 @@ private lemma aux_refine_uniformContinuous {M : Type*} [UniformSpace M] [CommMon
 
 
 -- Theorem 6
-theorem uniformContinuous_of_pocat {X M : Type*} [UniformSpace X] [UniformSpace M]
-    [CommMonoidWithZero M] [CompleteLinearOrder M] [PreconnectedSpace M] [CompactSpace M]
-    [FuzzyLogic M] (f : X → M) (h : PrincipleOfCharityAlmostTrue f) :
+theorem uniformContinuous_of_pocat {X : Type*} [UniformSpace X] (f : X → M)
+    (h : PrincipleOfCharityAlmostTrue f) :
     UniformContinuous f := by
   by_cases! hm : Subsingleton M
-  · exact uniformContinuous_of_subsingleton_range f
+  · exact IndiscreteTopology.uniformContinuous
   intro U hU
   simp only [Filter.mem_map]
   obtain ⟨V, hV, hVs, hVU⟩ := comp_symm_mem_uniformity_sets hU

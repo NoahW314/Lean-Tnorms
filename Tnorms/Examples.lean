@@ -4,78 +4,86 @@ import Tnorms.Basic.Algebra
 import Tnorms.Basic.ContinuousAlgebra
 import Tnorms.Util.Mathlib
 
-/-
+/-!
 define some basic T-norms:
   * the product T-norm
   * the Minimum (or Godel) T-norm
   * the Łukasiewicz T-norm
   * the drastic T-norm
-  * the nilpotent minimum T-norm
+  * the nilpotent minimum T-norm (TODO)
+
+TODOs:
+  * Improve file docstring
+  * Add the nilpotent minimum
+  * Delete comments once we are sure this is the right approach (I think we are sure now.)
 -/
 
+-- TODO: remove this namespace?
 namespace Tnorm
 
 
 
 section ProdTnorm
 
+-- TODO: move this
 instance instOneTop_unitInterval : OneTop unitInterval where
   le_one := by
     intro p
     rw [← Subtype.coe_le_coe]
     exact p.2.2
 
--- product T-norm
+alias ProdTnorm := unitInterval
 
-abbrev ProdTnorm := unitInterval
+-- noncomputable instance instProdTnorm : Tnorm unitInterval := by solve_by_elim
+@[reducible]
+def prodTnorm : Tnorm unitInterval where
 
-instance instProdTnorm : Tnorm ProdTnorm := by solve_by_elim
-instance instProdFuzzyLogic : FuzzyLogic ProdTnorm := by solve_by_elim
+noncomputable
+instance instProdFuzzyLogic : @IsFuzzyLogic unitInterval _ _ prodTnorm :=
+  @IsFuzzyLogic.mk unitInterval _ _ prodTnorm _ _
 
 end ProdTnorm
 
 
--- minimum T-norm
 
 section MinTnorm
 
-local instance instMinMul {M : Type*} [Min M] : Mul M where mul := min
-lemma Min.mul_eq_min {M : Type*} [Min M] (a b : M) : a * b = min a b := rfl
+variable (M : Type*)
 
-local instance Min.instTopOne {M : Type*} [Top M] : One M where one := ⊤
-lemma Min.one_eq_top {M : Type*} [Top M] : (1 : M) = (⊤ : M) := rfl
-
-local instance Min.instBotZero {M : Type*} [Bot M] : Zero M where zero := ⊥
-lemma Min.zero_eq_bot {M : Type*} [Bot M] : (0 : M) = (⊥ : M) := rfl
-
-local instance instMinContinuousMul {M : Type*} [CompleteLinearOrder M] [TopologicalSpace M]
-    [OrderTopology M] : ContinuousMul M where
-  continuous_mul := by
-    simp_rw [Min.mul_eq_min]
-    exact continuous_min
-
-local instance instMinCommMonoidWithZero {M : Type*} [CompleteLinearOrder M] :
-    CommMonoidWithZero M where
+@[reducible]
+def minMul [Min M] : Mul M where
   mul := min
-  mul_assoc := by simp [min_assoc, Min.mul_eq_min]
-  mul_comm := by simp [min_comm, Min.mul_eq_min]
-  one_mul := by simp [Min.mul_eq_min, Min.one_eq_top]
-  mul_one := by simp [Min.mul_eq_min, Min.one_eq_top]
-  zero_mul := by simp [Min.mul_eq_min, Min.zero_eq_bot]
-  mul_zero := by simp [Min.mul_eq_min, Min.zero_eq_bot]
 
-def MinTnorm (M : Type*) [CompleteLinearOrder M] [TopologicalSpace M] [OrderTopology M] :
-    Tnorm M where
-  le_one := by
-    intro p
-    exact StrictMono.maximal_preimage_top (fun ⦃a b⦄ a_1 ↦ a_1) rfl p
-  mul_le_mul_left := by
-    intro a b hab c
-    simp only [Min.mul_eq_min, inf_le_inf_right _ hab]
+@[reducible]
+def minMonoid [SemilatticeInf M] [BoundedOrder M] :
+    CommMonoidWithZero M where
+  toMul := minMul M
+  mul_assoc := inf_assoc
+  mul_comm := inf_comm
+  one := ⊤
+  one_mul := top_inf_eq
+  mul_one := inf_top_eq
+  zero := ⊥
+  zero_mul := bot_inf_eq
+  mul_zero := inf_bot_eq
 
-def MinFuzzyLogic (M : Type*) [CompleteLinearOrder M] [TopologicalSpace M] [OrderTopology M]
-  [FirstCountableTopology M] : FuzzyLogic M :=
-  { toLeftContinuousMul := instLeftContinuousMulOfContinuousMul, toTnorm := MinTnorm M}
+instance minMul_continuousMul [LinearOrder M] [TopologicalSpace M] [OrderClosedTopology M] :
+  @ContinuousMul M _ (minMul M) := @ContinuousMul.mk M _ (minMul M) continuous_min
+
+instance [SemilatticeInf M] [BoundedOrder M] : @OneTop M _ (minMonoid M).toOne := by
+  refine @OneTop.mk M _ (minMonoid M).toOne ?_
+  intro a
+  exact le_top
+
+@[reducible]
+def minTnorm [CompleteLinearOrder M] [TopologicalSpace M] [OrderTopology M] : Tnorm M where
+  toCommMonoidWithZero := minMonoid M
+  toOneTop := inferInstance
+  mul_le_mul_left := fun _ _ h _ ↦ inf_le_inf_right _ h
+
+instance minTnorm_isFuzzyLogic [CompleteLinearOrder M] [TopologicalSpace M] [OrderTopology M]
+    [FirstCountableTopology M] : @IsFuzzyLogic M _ _ (minTnorm M) :=
+  @IsFuzzyLogic.mk M _ _ (minTnorm M) _ _
 
 end MinTnorm
 
@@ -84,90 +92,101 @@ end MinTnorm
 
 section LukTnorm
 
-def LukTnorm := unitInterval
+open unitInterval
 
-noncomputable
-instance : CompleteLinearOrder LukTnorm := instCompleteLinearOrderElemIccOfFactLe
-instance : OrderTopology LukTnorm := by
-  unfold LukTnorm
-  exact orderTopology_of_ordConnected
+-- def LukTnorm := unitInterval
 
-instance instLukDenselyOrdered : DenselyOrdered LukTnorm := by
-  unfold LukTnorm
-  exact Set.instDenselyOrdered
+-- noncomputable
+-- instance : CompleteLinearOrder LukTnorm := instCompleteLinearOrderElemIccOfFactLe
+-- instance : OrderTopology LukTnorm := by
+--   unfold LukTnorm
+--   exact orderTopology_of_ordConnected
 
-abbrev luk (p q : unitInterval) : unitInterval := ⟨(max 0 (p.1 + q - 1)), by grind⟩
+-- instance instLukDenselyOrdered : DenselyOrdered LukTnorm := by
+--   unfold LukTnorm
+--   exact Set.instDenselyOrdered
 
+-- abbrev luk (p q : unitInterval) : unitInterval := ⟨(max 0 (p.1 + q - 1)), by grind⟩
 
+@[reducible]
+def lukMul : Mul I where mul p q := ⟨(max 0 (p.1 + q - 1)), by grind⟩
 
-instance instLukMul : Mul LukTnorm where mul := luk
-instance instLukOne : One LukTnorm where one := (1 : unitInterval)
-instance instLukZero : Zero LukTnorm where zero := (0 : unitInterval)
+-- instance instLukMul : Mul LukTnorm where mul := luk
+-- instance instLukOne : One LukTnorm where one := (1 : unitInterval)
+-- instance instLukZero : Zero LukTnorm where zero := (0 : unitInterval)
 
+-- instance instLukNeZeroOne : NeZero (1 : LukTnorm) where
+--   out := by simp [LukTnorm]
 
-instance instLukNeZeroOne : NeZero (1 : LukTnorm) where
-  out := by simp [LukTnorm]
+-- instance instLukOneTop : OneTop LukTnorm where
+--   le_one := by simp [show (1 : LukTnorm) = (⊤ : LukTnorm) by rfl]
 
-instance instLukContinuousMul : ContinuousMul LukTnorm where
-  continuous_mul := by
-    refine Continuous.subtype_mk ?_ ?_
-    refine Continuous.max continuous_const ?_
-    refine Continuous.add ?_ continuous_const
-    exact Continuous.add (Continuous.fst' continuous_subtype_val)
-      (Continuous.snd' continuous_subtype_val)
+instance : @ContinuousMul I _ lukMul :=
+  @ContinuousMul.mk _ _ lukMul <| Continuous.subtype_mk (by fun_prop) _
 
-instance instLukCommMonoidWithZero : CommMonoidWithZero LukTnorm where
+@[reducible]
+def lukSemigroup : Semigroup I where
+  mul p q := ⟨(max 0 (p.1 + q - 1)), by grind⟩
   mul_assoc := by
-    simp only [HMul.hMul, Mul.mul, Subtype.mk.injEq, Subtype.forall]
-    grind [= LukTnorm.eq_def]
-  mul_comm := by
-    simp only [HMul.hMul, Mul.mul, Subtype.mk.injEq, Subtype.forall]
-    grind [= LukTnorm.eq_def]
-  one_mul := by
-    simp only [HMul.hMul, Mul.mul, Subtype.forall, Subtype.mk.injEq, Set.Icc.coe_one]
-    grind [= LukTnorm.eq_def]
-  mul_one := by
-    simp only [HMul.hMul, Mul.mul, Subtype.forall, Subtype.mk.injEq, Set.Icc.coe_one]
-    grind [= LukTnorm.eq_def]
-  zero_mul := by
-    simp only [HMul.hMul, Mul.mul, luk, Set.Icc.coe_zero, Subtype.forall]
-    grind [= LukTnorm.eq_def]
-  mul_zero := by
-    simp only [HMul.hMul, Mul.mul, luk, Set.Icc.coe_zero, Subtype.forall]
-    grind [= LukTnorm.eq_def]
-
-
-instance instLukTnorm : Tnorm LukTnorm where
-  mul_le_mul_left := by
-    simp only [HMul.hMul, Mul.mul, Subtype.mk_le_mk, le_sup_iff, sup_le_iff, le_refl,
-      tsub_le_iff_right, zero_add, true_and, sub_nonneg, sub_add_cancel, add_le_add_iff_right,
-      Subtype.coe_le_coe, Subtype.forall]
+    simp [HMul.hMul, Mul.mul]
     grind
-  le_one := by simp [show (1 : LukTnorm) = (⊤ : LukTnorm) by rfl]
 
-instance instLukFuzzyLogic : FuzzyLogic LukTnorm := by solve_by_elim
+@[reducible]
+def lukMonoid : CommMonoidWithZero I where
+  toMul := lukMul
+  npow := @npowRecAuto I lukSemigroup _
+  mul_assoc := @mul_assoc I lukSemigroup
+  mul_comm := by
+    simp [HMul.hMul]
+    grind
+  one_mul := by
+    simp [HMul.hMul, Mul.mul]
+    grind
+  mul_one := by
+    simp [HMul.hMul, Mul.mul]
+    grind
+  zero_mul := by
+    simp [HMul.hMul, Mul.mul]
+    grind
+  mul_zero := by
+    simp [HMul.hMul, Mul.mul]
+    grind
 
-lemma luk_pow_le_max (q : LukTnorm) (n : ℕ) (hn : n > 1) : (q ^ n : LukTnorm) ≤ max 0 (n * (q.1 - 1) + 1) := by
+@[reducible]
+def lukTnorm : Tnorm I where
+  toCommMonoidWithZero := lukMonoid
+  toOneTop := inferInstance
+  mul_le_mul_left := by
+    simp [HMul.hMul, Mul.mul]
+    grind
+
+noncomputable instance instLukFuzzyLogic : @IsFuzzyLogic I _ _ lukTnorm := by
+  refine @IsFuzzyLogic.mk I _ _ lukTnorm ?_ _
+  exact @instLeftContinuousMulOfContinuousMul I lukMonoid.toCommMonoid _ _ _
+
+lemma luk_pow_le_max (q : I) (n : ℕ) (hn : n > 1) :
+    (lukMonoid.npow n q : I) ≤ max 0 (n * (q.1 - 1) + 1) := by
   induction n with
   | zero => grind
   | succ n ih =>
     have hn0 : n ≠ 0 := by grind
     by_cases! hn1 : n = 1
     · subst hn1
-      simp only [Nat.reduceAdd, pow_two, Nat.cast_ofNat, two_mul, le_sup_iff]
+      simp only [Nat.reduceAdd, @npow_eq_pow I lukMonoid.toMonoid, @pow_two I lukMonoid.toMonoid,
+        Nat.cast_ofNat, two_mul, le_sup_iff]
       simp only [HMul.hMul, Mul.mul, sup_le_iff, le_refl, tsub_le_iff_right, zero_add, true_and]
       grind
     specialize ih (by grind)
+    rw [@npow_eq_pow I lukMonoid.toMonoid] at ih
     push_cast
-    rw [pow_succ, add_mul, one_mul]
+    rw [@npow_eq_pow I lukMonoid.toMonoid, @pow_succ I lukMonoid.toMonoid, add_mul, one_mul]
     conv => lhs; simp only [HMul.hMul, Mul.mul]
-    have hqnt : 0 ≤ q.1 ∧ q.1 ≤ 1 := q.2
     grind
 
+local instance : CommMonoidWithZero I := lukMonoid
 
-instance instLukNilpotent : Nilpotent LukTnorm where
-  nilpt := by
-    intro p hp
+instance instLukNilpotent : Nilpotent I where
+  nilpt p hp := by
     rw [← unitInterval.lt_one_iff_ne_one, ← unitInterval.coe_lt_one] at hp
     have hp : 0 < 1 - p.1 := by grind
     obtain ⟨n, hn⟩ := Archimedean.arch (1 : ℝ) hp
@@ -176,21 +195,19 @@ instance instLukNilpotent : Nilpotent LukTnorm where
     have hp := luk_pow_le_max p (n + 2) (by grind)
     suffices (n + 2) * (p.1 - 1) + 1 ≤ 0 by
       simp [this] at hp
-      refine le_antisymm hp ?_
-      exact (p ^ (n + 2)).2.1
+      exact le_antisymm hp (by unit_interval)
     grind
 
+local instance : Tnorm I := lukTnorm
 
-
-lemma luk_LImp_eq_min (p q : LukTnorm) :
-    p ⇒ q = ⟨min 1 (1 - p.1 + q), by grind [= LukTnorm.eq_def]⟩ := by
+lemma luk_LImp_eq_min (p q : I) :
+    p ⇒ q = ⟨min 1 (1 - p.1 + q), by grind⟩ := by
   refine le_antisymm ?_ ?_
-  · simp [LImp_def, HMul.hMul, Mul.mul, luk, ← Subtype.coe_le_coe]
-    grind [= LukTnorm.eq_def]
+  · simp [LImp_def, HMul.hMul, Mul.mul, ← Subtype.coe_le_coe]
+    grind
   · rw [le_LImp_iff_mul_le]
-    simp [HMul.hMul, Mul.mul, luk, ← Subtype.coe_le_coe]
-    grind [= LukTnorm.eq_def]
-
+    simp [HMul.hMul, Mul.mul, ← Subtype.coe_le_coe]
+    grind
 
 end LukTnorm
 
@@ -202,35 +219,45 @@ section DrasticTnorm
 
 variable {M : Type*}
 
-local instance instDrasticMul [Zero M] [One M] [DecidableEq M] : Mul M where
-  mul := fun p q ↦ if p = 1 then q else if q = 1 then p else 0
-lemma Drastic.mul_eq [Zero M] [One M] [DecidableEq M] (p q : M) :
-    p * q = if p = 1 then q else if q = 1 then p else 0 := rfl
+@[reducible]
+def drasticMul [Bot M] [Top M] [DecidableEq M] : Mul M where
+  mul := fun p q ↦ if p = ⊤ then q else if q = ⊤ then p else ⊥
 
-local instance Drastic.instTopOne {M : Type*} [Top M] : One M where one := ⊤
-lemma Drastic.one_eq_top {M : Type*} [Top M] : (1 : M) = (⊤ : M) := rfl
+@[reducible]
+def drasticMonoid [PartialOrder M] [BoundedOrder M] [DecidableEq M] : CommMonoidWithZero M where
+  toMul := drasticMul
+  zero := ⊥
+  one := ⊤
+  mul_assoc a b c := by
+    by_cases! h : (⊤ : M) = ⊥
+    · rw [subsingleton_iff_top_eq_bot] at h
+      exact Subsingleton.allEq _ _
+    simp [HMul.hMul, Mul.mul]
+    grind
+  mul_comm := by
+    simp [HMul.hMul, Mul.mul]
+    grind
+  one_mul := by simp [HMul.hMul, Mul.mul, OfNat.ofNat]
+  mul_one := by simp [HMul.hMul, Mul.mul, OfNat.ofNat]
+  zero_mul a := by
+    simp [HMul.hMul, Mul.mul, OfNat.ofNat, Zero.zero]
+    intro h
+    exact eq_bot_of_top_eq_bot h.symm a
+  mul_zero a := by
+    simp [HMul.hMul, Mul.mul, OfNat.ofNat, Zero.zero]
+    intro ha h
+    exact eq_bot_of_top_eq_bot h.symm a
 
-local instance Drastic.instBotZero {M : Type*} [Bot M] : Zero M where zero := ⊥
-lemma Drastic.zero_eq_bot {M : Type*} [Bot M] : (0 : M) = (⊥ : M) := rfl
-
-
-local instance instDrasticCommMonoidWithZero {M : Type*} [CompleteLinearOrder M] :
-    CommMonoidWithZero M where
-  mul_assoc := by simp [Drastic.mul_eq, Drastic.one_eq_top, Drastic.zero_eq_bot]; grind
-  mul_comm := by simp [Drastic.mul_eq]; grind
-  one_mul := by simp [Drastic.mul_eq]
-  mul_one := by simp [Drastic.mul_eq]
-  zero_mul := by simp [Drastic.mul_eq, Drastic.zero_eq_bot, Drastic.one_eq_top]; grind
-  mul_zero := by simp [Drastic.mul_eq, Drastic.zero_eq_bot, Drastic.one_eq_top]; grind
-
-def DrasticTnorm (M : Type*) [CompleteLinearOrder M] [TopologicalSpace M] [OrderTopology M] :
+@[reducible]
+def drasticTnorm (M : Type*) [CompleteLinearOrder M] [TopologicalSpace M] [OrderTopology M] :
     Tnorm M where
+  toCommMonoidWithZero := drasticMonoid
   le_one := by
-    intro p
-    exact StrictMono.maximal_preimage_top (fun ⦃a b⦄ a_1 ↦ a_1) rfl p
-  mul_le_mul_left := by
-    intro a b hab c
-    simp [Drastic.mul_eq, Drastic.zero_eq_bot, Drastic.one_eq_top]; split_ifs <;> grind [bot_le]
+    intro a
+    exact StrictMono.maximal_preimage_top (fun ⦃a b⦄ a_1 ↦ a_1) rfl a
+  mul_le_mul_left _ _ _ _ := by
+    simp [HMul.hMul, Mul.mul]
+    grind [bot_le]
 
 end DrasticTnorm
 
@@ -263,58 +290,52 @@ def halfProd (p q : HalfProdTnorm) : HalfProdTnorm := ⟨(p * q ⊔ 1 / 2), by
   ⟩
 
 noncomputable instance instHalfProdMul : Mul HalfProdTnorm where mul := halfProd
-noncomputable instance instHalfProdZero : Zero HalfProdTnorm where
-  zero := ⟨1 / 2, by grind [= HalfProdTnorm]⟩
-noncomputable instance instHalfProdOne : One HalfProdTnorm where
-  one := ⟨1, by grind [= HalfProdTnorm]⟩
+noncomputable instance instHalfProdZero : Zero HalfProdTnorm := ⟨1 / 2, by grind [= HalfProdTnorm]⟩
+noncomputable instance instHalfProdOne : One HalfProdTnorm := ⟨1, by grind [= HalfProdTnorm]⟩
 
 @[grind =] lemma halfProd_zero : (0 : HalfProdTnorm) = (1 / 2 : ℝ) := rfl
 @[grind =] lemma halfProd_one : (1 : HalfProdTnorm) = (1 : ℝ) := rfl
 @[grind =] lemma halfProd_mul {p q : HalfProdTnorm} : (p * q).1 = (p.1 * q.1 ⊔ 1 / 2) := rfl
 
-instance : Std.LawfulOrderLeftLeaningMax ℝ :=
-  Std.LawfulOrderLeftLeaningMax.mk (by grind) (by grind)
-
-
 noncomputable
-def lukHalfProdEquiv : LukTnorm ≃*o HalfProdTnorm where
-  toFun := fun ⟨p, hp⟩ ↦ ⟨2 ^ (p - 1), by
-    grind [Real.rpow_le_rpow_left_iff, Real.rpow_neg_one 2, Real.rpow_zero 2,
-      = HalfProdTnorm, = LukTnorm]⟩
-  invFun := fun ⟨p, hp⟩ ↦ ⟨(Real.logb 2 p) + 1, by
-    simp only [HalfProdTnorm, one_div, Set.mem_Icc, LukTnorm, add_le_iff_nonpos_left] at hp ⊢
-    constructor
-    · suffices -1 ≤ Real.logb 2 p by grind
-      grind [Real.le_logb_iff_rpow_le, Real.rpow_neg_one 2]
-    · grind [Real.logb_nonpos]⟩
-  left_inv := by
-    intro ⟨p, hp⟩
-    simp
-  right_inv := by
-    intro ⟨p, hp⟩
-    simp only [add_sub_cancel_right, Subtype.mk.injEq]
-    rw [Real.rpow_logb (by grind) (by grind) (by grind [= HalfProdTnorm])]
-  map_mul' := by
-    simp only [LukTnorm, Std.max_eq_if, tsub_le_iff_right, zero_add, ← Subtype.val_inj,
-      halfProd_mul, one_div, Subtype.forall, Set.mem_Icc, and_imp]
-    intro p hp0 hp1 q hq0 hq1
-    split_ifs
-    · rename_i h1 h2
-      refine le_antisymm ?_ ?_
-      · rw [zero_sub, Real.rpow_neg_one 2]
-        exact h2
-      · rw [← Real.rpow_add zero_lt_two, Real.rpow_le_rpow_left_iff one_lt_two]
-        grind
-    · norm_num
-    · rw [← Real.rpow_add zero_lt_two]
-      ring_nf
-    · rename_i h1 h2
-      refine le_antisymm ?_ ?_
-      · push_neg at h2
-        rw [← Real.rpow_add zero_lt_two] at h2
-        grind
-      · rw [← Real.rpow_neg_one 2, Real.rpow_le_rpow_left_iff one_lt_two]
-        grind
-  map_le_map_iff' := by simp
+def lukHalfProdEquiv : @OrderMonoidIso unitInterval HalfProdTnorm _ _ lukMul _ := by
+  refine @OrderMonoidIso.mk unitInterval HalfProdTnorm _ _ lukMul _ ?_ ?_
+  · refine @MulEquiv.mk unitInterval HalfProdTnorm lukMul _ ?_ ?_
+    · refine Equiv.mk ?_ ?_ ?_ ?_
+      · use fun ⟨p, hp⟩ ↦ ⟨2 ^ (p - 1), by
+          grind [Real.rpow_le_rpow_left_iff, Real.rpow_neg_one 2, Real.rpow_zero 2,
+            = HalfProdTnorm]⟩
+      · use fun ⟨p, hp⟩ ↦ ⟨(Real.logb 2 p) + 1, by
+          simp only [HalfProdTnorm, one_div, Set.mem_Icc, add_le_iff_nonpos_left] at hp ⊢
+          constructor
+          · suffices -1 ≤ Real.logb 2 p by grind
+            grind [Real.le_logb_iff_rpow_le, Real.rpow_neg_one 2]
+          · grind [Real.logb_nonpos]⟩
+      · intro ⟨p, hp⟩
+        simp
+      · intro ⟨p, hp⟩
+        simp only [add_sub_cancel_right, Subtype.mk.injEq]
+        rw [Real.rpow_logb (by grind) (by grind) (by grind [= HalfProdTnorm])]
+    · simp only [Std.max_eq_if, tsub_le_iff_right, zero_add, ← Subtype.val_inj, halfProd_mul,
+        one_div, Subtype.forall, Set.mem_Icc, and_imp]
+      intro p hp0 hp1 q hq0 hq1
+      split_ifs
+      · rename_i h1 h2
+        refine le_antisymm ?_ ?_
+        · rw [zero_sub, Real.rpow_neg_one 2]
+          exact h2
+        · rw [← Real.rpow_add zero_lt_two, Real.rpow_le_rpow_left_iff one_lt_two]
+          grind
+      · norm_num
+      · rw [← Real.rpow_add zero_lt_two]
+        ring_nf
+      · rename_i h1 h2
+        refine le_antisymm ?_ ?_
+        · push Not at h2
+          rw [← Real.rpow_add zero_lt_two] at h2
+          grind
+        · rw [← Real.rpow_neg_one 2, Real.rpow_le_rpow_left_iff one_lt_two]
+          grind
+  · simp
 
 end HalfProdTnorm

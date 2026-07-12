@@ -1,46 +1,21 @@
-import Mathlib
-
 /-
-In Topology/Order/ExtendFrom, the hypothesis a ≠ b can be removed from some of the
-  lemmas since ContinuousOn f (Set.Icc a b) holds trivialy if a = b
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
 -/
 
-lemma continuous_of_indiscreteTopology {α β : Type*} [TopologicalSpace α] [TopologicalSpace β]
-    [IndiscreteTopology β] (f : α → β) : Continuous f := by
-  refine Continuous.mk ?_
-  intro s hs
-  rw [IndiscreteTopology.isOpen_iff] at hs
-  rcases hs <;> simp_all
+import Mathlib
 
-lemma uniformContinuous_of_subsingleton_domain {α β : Type*} [UniformSpace α] [UniformSpace β]
-    [Subsingleton α] (f : α → β) : UniformContinuous f :=
-  CompactSpace.uniformContinuous_of_continuous continuous_of_discreteTopology
-
-lemma uniformContinuous_of_subsingleton_range {α β : Type*} [UniformSpace α] [UniformSpace β]
-    [Subsingleton β] (f : α → β) : UniformContinuous f := by
-  intro U hU
-  by_cases! ha : IsEmpty α
-  · simp [Filter.filter_eq_bot_of_isEmpty (uniformity α)]
-  by_cases! hb : IsEmpty β
-  · have he : IsEmpty (α → β) := instIsEmptyForallOfNonempty
-    rw [isEmpty_iff] at he
-    specialize he f
-    contradiction
-  by_cases! hun : U.Nonempty
-  · apply Set.Nonempty.eq_univ at hun
-    simp [hun]
-  · simp [hun] at hU
+/-!
+TODOs:
+  * General proof cleanup
+-/
 
 lemma Int.toNat_mul' {a b : ℤ} (hb : 0 ≤ b) : (a * b).toNat = a.toNat * b.toNat := by
   by_cases! ha : 0 ≤ a
   · exact Int.toNat_mul ha hb
   · simp only [Int.toNat_of_nonpos (le_of_lt ha), zero_mul, Int.toNat_eq_zero]
     exact Int.mul_nonpos_of_nonpos_of_nonneg (le_of_lt ha) hb
-
-lemma DiscreteUniformity.of_subsingleton {α : Type*} [Subsingleton α] [UniformSpace α] :
-    DiscreteUniformity α := by
-  rw [discreteUniformity_iff_eq_bot]
-  exact Subsingleton.allEq _ _
 
 -- there might be a better way to do this
 lemma comp_self_subset {α : Type*} [UniformSpace α] {U V : Set (α × α)}
@@ -51,16 +26,6 @@ lemma comp_self_subset {α : Type*} [UniformSpace α] {U V : Set (α × α)}
   use x.1
   simp [hx, refl_mem_uniformity hV]
 
-
-instance {M : Type*} [LinearOrder M] [TopologicalSpace M] [OrderTopology M]
-    [PreconnectedSpace M] : DenselyOrdered M where
-  dense := by
-    intro p q hpq
-    suffices (Set.Iio q ∩ Set.Ioi p).Nonempty by
-      rw [Set.inter_nonempty_iff_exists_left] at this
-      grind
-    exact nonempty_inter (isOpen_Iio' _) (isOpen_Ioi' _) (by grind) (by use p; grind) (by use q; grind)
-
 theorem Antitone.continuous_of_surjective {α β : Type*} [LinearOrder α] [TopologicalSpace α]
     [OrderTopology α] [LinearOrder β] [TopologicalSpace β] [OrderTopology β]
     [DenselyOrdered β] {f : α → β} (h_anti : Antitone f) (h_surj : Function.Surjective f) :
@@ -70,21 +35,29 @@ theorem Antitone.continuous_of_surjective {α β : Type*} [LinearOrder α] [Topo
   apply Monotone.continuous_of_surjective h_mono at h_surj'
   exact (continuous_congr (congrFun rfl)).mp h_surj'
 
-namespace Set
 
-instance instContinuousMul {R : Type*} [CommSemiring R] [PartialOrder R]
-    [IsOrderedRing R] [TopologicalSpace R] [ContinuousMul R] :
-    ContinuousMul (Icc (0 : R) 1) := Topology.IsInducing.continuousMul
-  ({ toFun := (↑), map_mul' := fun _ _ => rfl } : MulHom (Icc (0 : R) 1) R)
-  (by simp [Topology.IsInducing.subtypeVal])
 
-end Set
+
+
+lemma isNilpotent_monotone {R : Type*} [CommMonoidWithZero R] [PartialOrder R]
+    [IsOrderedMonoid R]
+    {x y : R} (hx0 : 0 ≤ x) (h : x ≤ y) (hy : IsNilpotent y) :
+    IsNilpotent x := by
+  obtain ⟨n, hy⟩ := hy
+  use n
+  by_cases! hn : n = 0
+  · simp_all
+  refine le_antisymm ?_ ?_
+  · rw [← hy]
+    exact pow_left_mono n h
+  · rw [← show 0 ^ n = (0 : R) by rw [zero_pow hn]]
+    exact pow_left_mono n hx0
+
 
 -- Do these really belong in Mathlib?
 
 lemma notMem_of_sSup_lt {α : Type*} [CompleteLattice α] {x : α} {s : Set α} (h : sSup s < x) : x ∉ s :=
   notMem_of_csSup_lt h <| OrderTop.bddAbove s
-
 
 private noncomputable
 def φ {P : ℕ → ℕ → Prop} (hn : ∀ N, ∃ m > N, ∀ n ≤ N, P m n) : ℕ → ℕ :=
@@ -93,6 +66,7 @@ def φ {P : ℕ → ℕ → Prop} (hn : ∀ N, ∃ m > N, ∀ n ≤ N, P m n) : 
     | N + 1 => Classical.choose (hn (φ hn N))
 
 variable {X : Type*} [MetricSpace X]
+
 lemma refine_seq_uniformity (x : ℕ → X) (y : X)
     (hx : Filter.Tendsto x Filter.atTop (nhds y))
     (hxy : ∀ n, x n ≠ y) :
@@ -203,7 +177,7 @@ theorem ENNReal.exists_seq_rat_tendsto (x : ℝ≥0∞) :
     use fun n ↦ n
     simp only [Nat.cast_nonneg, implies_true, Rat.cast_natCast, ofReal_natCast, true_and]
     refine tendsto_nhds_top ?_
-    simp only [Nat.cast_lt, Filter.eventually_atTop, ge_iff_le]
+    simp only [Nat.cast_lt, Filter.eventually_atTop]
     intro n
     use n + 1
     grind

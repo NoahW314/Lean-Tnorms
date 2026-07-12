@@ -1,5 +1,18 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
+
 import Mathlib
 
+/-!
+TODOs:
+  * Use IsZeroBotClass
+  * Make IsOneTopClass and API and relate it to ZeroLEOneClass, IsZeroBotClass, IsOneBotClass
+  * Move IsNontrivial to Basic.Defs?
+  * File docstring
+-/
 
 abbrev IsNontrivial {M : Type*} [Zero M] [One M] (p : M) := p ≠ 0 ∧ p ≠ 1
 
@@ -21,6 +34,7 @@ instance {M : Type*} [LE M] [One M] [OneTop M] [Zero M] : ZeroLEOneClass M where
 lemma one_eq_top {M : Type*} [PartialOrder M] [One M] [OrderTop M] [OneTop M] : (1 : M) = ⊤ := by
   rw [eq_top_iff]
   exact le_one _
+@[reducible]
 def OneTop.toOrderTop {M : Type*} [LE M] [One M] [OneTop M] : OrderTop M where
   top := 1
   le_top := by intro a; exact le_one
