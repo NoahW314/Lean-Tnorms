@@ -11,6 +11,66 @@ TODOs:
   * General proof cleanup
 -/
 
+theorem isReduced_iff_noZeroDivisors {M : Type*} [MonoidWithZero M]
+    [LinearOrder M] [MulLeftMono M] [MulRightMono M] [IsBotZeroClass M] :
+    IsReduced M ↔ NoZeroDivisors M := by
+  refine ⟨fun h ↦ NoZeroDivisors.mk ?_, fun h ↦ isReduced_of_noZeroDivisors⟩
+  intro p q hpq
+  suffices p ⊓ q = 0 by grind
+  rw [isReduced_iff] at h
+  refine h _ ?_
+  use 2
+  rw [pow_two, ← le_zero_iff, ← hpq]
+  exact mul_le_mul' inf_le_left inf_le_right
+
+variable {α : Type*}
+
+
+section MulMono
+
+variable [Preorder α] [Zero α] [Mul α]
+
+theorem PosMulMono.toMulLeftMono [IsBotZeroClass α] [PosMulMono α] : MulLeftMono α where
+  elim _ _ _ h := mul_le_mul_of_nonneg_left h zero_le
+
+theorem PosMulMono.mulLeftMono_iff_posMulMono [IsBotZeroClass α] :
+    MulLeftMono α ↔ PosMulMono α := ⟨fun _ ↦ inferInstance, fun h ↦ h.toMulLeftMono⟩
+
+theorem MulPosMono.toMulRightMono [IsBotZeroClass α] [MulPosMono α] : MulRightMono α where
+  elim _ _ _ h := mul_le_mul_of_nonneg_right h zero_le
+
+theorem MulPosMono.mulRightMono_iff_mulPosMono [IsBotZeroClass α] :
+    MulRightMono α ↔ MulPosMono α := ⟨fun _ ↦ inferInstance, fun h ↦ h.toMulRightMono⟩
+
+end MulMono
+
+section SemilatticeInf
+variable [SemilatticeInf α] [One α] [IsBotOneClass α]
+
+@[to_additive]
+theorem one_inf (a : α) : 1 ⊓ a = 1 := by simp
+
+@[to_additive]
+theorem inf_one (a : α) : a ⊓ 1 = 1 := by simp
+
+end SemilatticeInf
+
+section SemilatticeSup
+variable [SemilatticeSup α] [One α] [IsBotOneClass α]
+
+@[to_additive]
+theorem one_sup (a : α) : 1 ⊔ a = a := by simp
+
+@[to_additive]
+theorem sup_one (a : α) : a ⊔ 1 = a := by simp
+
+@[to_additive (attr := simp)]
+theorem sup_eq_one {a b : α} : a ⊔ b = 1 ↔ a = 1 ∧ b = 1 :=
+  let := IsBotOneClass.toOrderBot α
+  sup_eq_bot_iff
+
+end SemilatticeSup
+
 lemma Int.toNat_mul' {a b : ℤ} (hb : 0 ≤ b) : (a * b).toNat = a.toNat * b.toNat := by
   by_cases! ha : 0 ≤ a
   · exact Int.toNat_mul ha hb
@@ -39,8 +99,8 @@ theorem Antitone.continuous_of_surjective {α β : Type*} [LinearOrder α] [Topo
 
 
 
-lemma isNilpotent_monotone {R : Type*} [CommMonoidWithZero R] [PartialOrder R]
-    [IsOrderedMonoid R]
+lemma isNilpotent_monotone {R : Type*} [MonoidWithZero R] [PartialOrder R]
+    [MulLeftMono R] [MulRightMono R]
     {x y : R} (hx0 : 0 ≤ x) (h : x ≤ y) (hy : IsNilpotent y) :
     IsNilpotent x := by
   obtain ⟨n, hy⟩ := hy
