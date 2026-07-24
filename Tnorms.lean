@@ -9,7 +9,7 @@ import Tnorms.Util.DistFun
 import Tnorms.Util.Interpolate
 import Tnorms.Util.Mathlib
 import Tnorms.Util.Seq
-import Tnorms.Util.ZeroOne
+import Tnorms.Util.IsTopOne
 import Tnorms.Examples
 import Tnorms.LeftContinuousArchimedean
 import Tnorms.PseudoInverse

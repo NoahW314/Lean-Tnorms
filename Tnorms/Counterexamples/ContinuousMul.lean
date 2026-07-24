@@ -11,3 +11,4 @@ import Tnorms.Examples
 This file gives a counterexample showing that the LinearOrder assumption in
   `continuousMul_iff_leftRightContinuousMul` can't be weakened.
 -/
+#synth PartialOrder (Ideal (ZMod 6))

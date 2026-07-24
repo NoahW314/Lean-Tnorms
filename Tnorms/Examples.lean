@@ -475,7 +475,7 @@ variable [FirstCountableTopology R]
 
 noncomputable instance instLukFuzzyLogic : @IsFuzzyLogic (Set.Icc (0 : R) 1) _ _ (lukTnorm R) := by
   refine @IsFuzzyLogic.mk _ _ _ (lukTnorm R) ?_ _
-  exact @instLeftContinuousMulOfContinuousMul _ (lukMonoid R).toCommMonoid _ _ _
+  exact @instLeftContinuousMulOfContinuousMul _ (lukMul R) _ _ _
 
 local instance : MonoidWithZero (Set.Icc (0 : R) 1) := (lukMonoid R).toMonoidWithZero
 

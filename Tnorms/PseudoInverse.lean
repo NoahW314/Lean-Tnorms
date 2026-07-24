@@ -6,7 +6,7 @@ Authors: Noah Walker
 
 import Mathlib
 import Tnorms.Util.ContinuousSup
-import Tnorms.Util.ZeroOne
+import Tnorms.Util.IsTopOne
 import Tnorms.Util.Mathlib
 
 /-!

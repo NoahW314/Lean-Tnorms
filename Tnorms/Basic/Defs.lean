@@ -5,7 +5,7 @@ Authors: Noah Walker
 -/
 
 import Mathlib
-import Tnorms.Util.ZeroOne
+import Tnorms.Util.IsTopOne
 
 /-!
 General TODOs:
@@ -54,7 +54,7 @@ variable {M : Type*} [CompleteLinearOrder M] [TopologicalSpace M]
 lemma ext_mul {T₁ T₂ : Tnorm M} (h : ∀ a b : M, T₁.mul a b = T₂.mul a b) : T₁ = T₂ := by
   have h1 : T₁.one = T₂.one := by
     have ht : T₁.one = ⊤ :=
-      @one_eq_top M _ T₁.toOne _ T₁.toOneTop
+      @one_eq_top M _ T₁.toOne T₁.toIsTopOneClass _
     have ht' : T₂.one = ⊤ := one_eq_top
     rw [ht, ht']
   have hm : T₁.mul = T₂.mul := by
@@ -72,8 +72,12 @@ lemma ext_mul {T₁ T₂ : Tnorm M} (h : ∀ a b : M, T₁.mul a b = T₂.mul a 
     | succ n ih =>
       simp [pow_succ, @pow_succ M T₁.toMonoid, HMul.hMul, hm, ih]
   · have ht : T₁.zero = ⊥ :=
-      @zero_eq_bot M _ T₁.toCommMonoidWithZero T₁.toIsOrderedMonoid _ T₁.toOneTop
-    have ht' : T₂.zero = ⊥ := zero_eq_bot
+      let : @IsBotZeroClass M _ T₁.toZero :=
+        @instIsBotZeroClassOfIsTopOneClassLeft M _ T₁.toMulZeroOneClass
+          (@IsOrderedMonoid.toMulLeftMono M T₁.toCommMonoid _ T₁.toIsOrderedMonoid)
+          T₁.toIsTopOneClass
+      (@bot_eq_zero M _ T₁.toZero this _).symm
+    have ht' : T₂.zero = ⊥ := bot_eq_zero.symm
     rw [ht, ht']
 
 end Tnorm
@@ -128,30 +132,29 @@ section FuzzyLogic
 class abbrev IsFuzzyLogic (M : Type*) [CompleteLinearOrder M] [TopologicalSpace M] [Tnorm M] :=
   LeftContinuousMul M, FirstCountableTopology M
 
-variable {M : Type*} [CompleteLinearOrder M] [TopologicalSpace M] [Tnorm M] [IsFuzzyLogic M]
+variable {M : Type*} [CompleteLinearOrder M] [TopologicalSpace M] [Tnorm M]
 
 def LImp : M → M → M := fun p q => sSup {r : M | p * r ≤ q}
 
 infixl:60 " ⇒ " => LImp
 
-omit [IsFuzzyLogic M] in
 lemma LImp_def {p q : M} : p ⇒ q = sSup {r : M | p * r ≤ q} := by
   simp [LImp]
 
-omit [IsFuzzyLogic M] in
 @[simp]
 lemma zero_LImp (p : M) : (0 : M) ⇒ p = (1 : M) := by
-  simp [LImp_def, nonneg, one_eq_top]
+  simp [LImp_def, zero_le, one_eq_top]
 
-omit [IsFuzzyLogic M] in
 lemma LImp_self (p : M) : p ⇒ p = 1 := by
   simp [LImp_def, mul_le_left, one_eq_top]
+
+variable [IsFuzzyLogic M]
 
 lemma mul_LImp (p q : M) : p * (p ⇒ q) ≤ q := by
   simp only [LImp_def]
   have hre : {r | p * r ≤ q}.Nonempty := by
     use 0
-    simp [nonneg]
+    simp [zero_le]
   have hrbd : BddAbove {r | p * r ≤ q} := by
     rw [bddAbove_def]
     use 1

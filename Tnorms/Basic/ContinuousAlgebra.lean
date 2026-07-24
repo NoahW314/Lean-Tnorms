@@ -18,37 +18,38 @@ The main result of this file is a classification of continuous archimedean t-nor
   continuous archimedean t-norm on a linear order is either nilpotent or strict.
 -/
 
-@[mk_iff]
-class Strict (M : Type*) [TopologicalSpace M] [CommMonoidWithZero M] [PartialOrder M] : Prop
-  extends ContinuousMul M, StrictlyMonotone M
+variable {M : Type*}
 
 section Archimedean
 
 variable [TopologicalSpace M] [CommMonoidWithZero M]
 
--- Proposition 2.6
-lemma idempt_iff_exists_pow_seq_tendsto [Preorder M] [IsOrderedMonoid M]
-    [IsTopOneClass M] [T2Space M] [RightContinuousMul M] (a : M) :
+  -- Proposition 2.6
+lemma idempt_iff_exists_pow_seq_tendsto [Preorder M] [IsOrderedMonoid M] [IsTopOneClass M]
+    [T2Space M] [RightContinuousMul M] (a : M) :
     IsIdempotentElem a ↔ ∃ p : M, Filter.Tendsto (p ^ ·) Filter.atTop (nhds a) := by
   constructor
   · intro ha
     use a
-    simp only [tendsto_order, Filter.eventually_atTop, gt_iff_lt]
-    constructor
-    all_goals intro b hab; use 1; grind [IsIdempotentElem.pow_eq]
+    have h : Filter.EventuallyEq Filter.atTop (a ^ ·) (fun _ ↦ a) := by
+      rw [Filter.EventuallyEq, Filter.eventually_atTop]
+      use 1
+      grind [IsIdempotentElem.pow_eq]
+    rw [Filter.tendsto_congr' h]
+    exact tendsto_const_nhds
   · intro ⟨p, hp⟩
     suffices Filter.Tendsto ((p ^ ·) * (p ^ ·)) Filter.atTop (nhds a) ∧
         Filter.Tendsto ((p ^ ·) * (p ^ ·)) Filter.atTop (nhds (a * a)) by
       exact tendsto_nhds_unique this.2 this.1
     constructor
-    · simp only [tendsto_order, Filter.eventually_atTop, gt_iff_lt, Pi.mul_apply] at ⊢ hp
-      obtain ⟨hp1, hp2⟩ := hp
-      constructor
-      · intro b hba
-        obtain ⟨n, hp1⟩ := hp1 b hba
-        use n
-        intro m hnm
-        rw [← pow_add]
+    · have hp2 : (p ^ ·) * (p ^ ·) = (fun n ↦ p ^ n) ∘ (fun n ↦ 2 * n) := by
+        ext n
+        simp [two_mul, pow_add]
+      rw [hp2]
+      refine Filter.Tendsto.comp hp <| Filter.tendsto_atTop_atTop_of_monotone ?_ ?_
+      · grind [Monotone]
+      · intro b
+        use b
         grind
     · have := pow_right_anti₀ zero_le (le_one (a := p))
       exact antitone_continuous_mul _ (p ^ ·) (p ^ ·) a a this this hp hp
