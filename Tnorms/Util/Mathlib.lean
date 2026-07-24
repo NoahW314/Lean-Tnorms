@@ -9,7 +9,122 @@ import Mathlib
 /-!
 TODOs:
   * General proof cleanup
+  * Upstreaming
 -/
+
+
+lemma isOpen_Ioo' {α : Type*} [TopologicalSpace α] [Preorder α] [OrderTopology α] (a b : α) :
+    IsOpen (Set.Ioo a b) := by
+  rw [← Set.Iio_inter_Ioi]
+  exact IsOpen.inter (isOpen_Iio' b) (isOpen_Ioi' a)
+
+instance {R : Type*} [AddMonoidWithOne R] [CharZero R] : CharZero Rᵒᵈ :=
+  inferInstanceAs <| CharZero R
+
+instance {R : Type*} {p : ℕ} [AddMonoidWithOne R] [CharP R p] : CharP Rᵒᵈ p :=
+  inferInstanceAs <| CharP R p
+
+@[implicit_reducible]
+noncomputable
+def OrderIso.conditionallyCompleteLinearOrder {α β : Type*} [ConditionallyCompleteLinearOrder β]
+  [PartialOrder α] (e : α ≃o β) : ConditionallyCompleteLinearOrder α where
+  sup a b := e.symm (e a ⊔ e b)
+  inf a b := e.symm (e a ⊓ e b)
+  le_sup_left a b := by grw [le_symm_apply, le_sup_left (a := e a)]
+  le_sup_right a b := by grw [le_symm_apply, le_sup_right (b := e b)]
+  sup_le a b c hab hbc := by
+    rw [← e.le_iff_le] at hab hbc
+    grw [symm_apply_le, sup_le hab hbc]
+  inf_le_left a b := by grw [symm_apply_le, inf_le_left]
+  inf_le_right a b := by grw [symm_apply_le, inf_le_right]
+  le_inf a b c hab hbc := by
+    rw [← e.le_iff_le] at hab hbc
+    grw [le_symm_apply, le_inf hab hbc]
+  sSup s := e.symm (sSup (e '' s))
+  sInf s := e.symm (sInf (e '' s))
+  isLUB_csSup s hsne hsbdd := by
+    conv_lhs => rw [← show e.symm '' e '' s = s by simp]
+    refine e.symm.leftOrdContinuous (by simp [hsne]) ?_
+    exact isLUB_csSup (by simp [hsne]) (by simp [hsbdd])
+  isGLB_csInf s hsne hsbdd := by
+    conv_lhs => rw [← show e.symm '' e '' s = s by simp]
+    refine e.symm.rightOrdContinuous (by simp [hsne]) ?_
+    exact isGLB_csInf (by simp [hsne]) (by simp [hsbdd])
+  le_total a b := by
+    rw [← e.le_iff_le, ← e.le_iff_le]
+    exact le_total _ _
+  toDecidableLE := Classical.decRel LE.le
+  csSup_of_not_bddAbove s hs := by simp [csSup_of_not_bddAbove, hs]
+  csInf_of_not_bddBelow s hs := by simp [csInf_of_not_bddBelow, hs]
+
+theorem isReduced_iff_noZeroDivisors {M : Type*} [MonoidWithZero M]
+    [LinearOrder M] [MulLeftMono M] [MulRightMono M] [IsBotZeroClass M] :
+    IsReduced M ↔ NoZeroDivisors M := by
+  refine ⟨fun h ↦ NoZeroDivisors.mk ?_, fun h ↦ isReduced_of_noZeroDivisors⟩
+  intro p q hpq
+  suffices p ⊓ q = 0 by grind
+  rw [isReduced_iff] at h
+  refine h _ ?_
+  use 2
+  rw [pow_two, ← le_zero_iff, ← hpq]
+  exact mul_le_mul' inf_le_left inf_le_right
+
+instance {M : Type*} [PartialOrder M] [MonoidWithZero M]
+    [PosMulStrictMono M] [IsBotZeroClass M] : IsReduced M := by
+  rw [isReduced_iff]
+  intro x
+  contrapose!
+  simp only [ne_eq, ← pos_iff_ne_zero, IsNilpotent, not_exists]
+  intro hx n
+  exact pow_pos hx n
+
+variable {α : Type*}
+
+
+section MulMono
+
+variable [Preorder α] [Zero α] [Mul α]
+
+theorem PosMulMono.toMulLeftMono [IsBotZeroClass α] [PosMulMono α] : MulLeftMono α where
+  elim _ _ _ h := mul_le_mul_of_nonneg_left h zero_le
+
+theorem PosMulMono.mulLeftMono_iff_posMulMono [IsBotZeroClass α] :
+    MulLeftMono α ↔ PosMulMono α := ⟨fun _ ↦ inferInstance, fun h ↦ h.toMulLeftMono⟩
+
+theorem MulPosMono.toMulRightMono [IsBotZeroClass α] [MulPosMono α] : MulRightMono α where
+  elim _ _ _ h := mul_le_mul_of_nonneg_right h zero_le
+
+theorem MulPosMono.mulRightMono_iff_mulPosMono [IsBotZeroClass α] :
+    MulRightMono α ↔ MulPosMono α := ⟨fun _ ↦ inferInstance, fun h ↦ h.toMulRightMono⟩
+
+end MulMono
+
+section SemilatticeInf
+variable [SemilatticeInf α] [One α] [IsBotOneClass α]
+
+@[to_additive]
+theorem one_inf (a : α) : 1 ⊓ a = 1 := by simp
+
+@[to_additive]
+theorem inf_one (a : α) : a ⊓ 1 = 1 := by simp
+
+end SemilatticeInf
+
+section SemilatticeSup
+variable [SemilatticeSup α] [One α] [IsBotOneClass α]
+
+@[to_additive]
+theorem one_sup (a : α) : 1 ⊔ a = a := by simp
+
+@[to_additive]
+theorem sup_one (a : α) : a ⊔ 1 = a := by simp
+
+@[to_additive (attr := simp)]
+theorem sup_eq_one {a b : α} : a ⊔ b = 1 ↔ a = 1 ∧ b = 1 :=
+  let := IsBotOneClass.toOrderBot α
+  sup_eq_bot_iff
+
+end SemilatticeSup
 
 lemma Int.toNat_mul' {a b : ℤ} (hb : 0 ≤ b) : (a * b).toNat = a.toNat * b.toNat := by
   by_cases! ha : 0 ≤ a
@@ -56,8 +171,8 @@ lemma isNilpotent_monotone {R : Type*} [CommMonoidWithZero R] [PartialOrder R]
 
 -- Do these really belong in Mathlib?
 
-lemma notMem_of_sSup_lt {α : Type*} [CompleteLattice α] {x : α} {s : Set α} (h : sSup s < x) : x ∉ s :=
-  notMem_of_csSup_lt h <| OrderTop.bddAbove s
+lemma notMem_of_sSup_lt {α : Type*} [CompleteLattice α] {x : α} {s : Set α} (h : sSup s < x) :
+    x ∉ s := notMem_of_csSup_lt h <| OrderTop.bddAbove s
 
 private noncomputable
 def φ {P : ℕ → ℕ → Prop} (hn : ∀ N, ∃ m > N, ∀ n ≤ N, P m n) : ℕ → ℕ :=
@@ -87,7 +202,7 @@ lemma refine_seq_uniformity (x : ℕ → X) (y : X)
       · use dist (x 0) y
         grind
     specialize hx ε he
-    simp at hx
+    simp only [Filter.eventually_atTop] at hx
     obtain ⟨m, hm⟩ := hx
     specialize hm (max m (N + 1)) (by grind)
     use max m (N + 1)
@@ -104,13 +219,10 @@ lemma refine_seq_uniformity (x : ℕ → X) (y : X)
   constructor
   · refine strictMono_nat_of_lt_succ ?_
     intro m
-    simp [φ]
-    exact (Classical.choose_spec (hn (φ hn m))).1
+    simp [φ, (Classical.choose_spec (hn (φ hn m))).1]
   · refine strictAnti_nat_of_succ_lt ?_
     intro m
-    simp [φ]
-    have hm := (Classical.choose_spec (hn (φ hn m))).2
-    exact hm (φ hn m) (by rfl)
+    simp [φ, (Classical.choose_spec (hn (φ hn m))).2 (φ hn m) (by rfl)]
 
 lemma IsOpen.exists_Ioo_subset_mem_closure {α : Type*} [TopologicalSpace α] [Nontrivial α]
     [CompleteLinearOrder α] [OrderTopology α] [DenselyOrdered α] {s : Set α} (hs : IsOpen s)
@@ -138,7 +250,7 @@ lemma IsOpen.exists_Ioo_subset_mem_closure {α : Type*} [TopologicalSpace α] [N
     rw [mem_nhds_iff_exists_Ioo_subset' (by use ⊥; grind) (by grind)] at hm
     obtain ⟨l, u, hm, hlus⟩ := hm
     have hm' := hm
-    simp at hm'
+    simp only [Set.mem_Ioo] at hm'
     apply And.left at hm'
     apply notMem_of_lt_csInf' at hm'
     grind
@@ -156,7 +268,7 @@ lemma IsOpen.exists_Ioo_subset_mem_closure {α : Type*} [TopologicalSpace α] [N
     rw [mem_nhds_iff_exists_Ioo_subset' (by grind) (by use ⊤; grind)] at hm
     obtain ⟨l, u, hm, hlus⟩ := hm
     have hm' := hm
-    simp at hm'
+    simp only [Set.mem_Ioo] at hm'
     apply And.right at hm'
     apply notMem_of_csSup_lt at hm'
     specialize hm' <| OrderTop.bddAbove {y | Set.Ioo z y ⊆ s}
@@ -171,7 +283,8 @@ lemma IsOpen.exists_Ioo_subset_mem_closure {α : Type*} [TopologicalSpace α] [N
 open ENNReal
 
 theorem ENNReal.exists_seq_rat_tendsto (x : ℝ≥0∞) :
-    ∃ u : ℕ → ℚ, (∀ n : ℕ, 0 ≤ u n) ∧ Filter.Tendsto (fun x ↦ ENNReal.ofReal (u x)) Filter.atTop (nhds x) := by
+    ∃ u : ℕ → ℚ, (∀ n : ℕ, 0 ≤ u n) ∧ Filter.Tendsto (fun x ↦ ENNReal.ofReal (u x))
+    Filter.atTop (nhds x) := by
   by_cases! hx : x = ⊤
   · subst hx
     use fun n ↦ n
@@ -186,10 +299,9 @@ theorem ENNReal.exists_seq_rat_tendsto (x : ℝ≥0∞) :
     simp [hx0]
   obtain ⟨u, _, _, hut⟩ := Real.exists_seq_rat_strictMono_tendsto (ENNReal.toReal x)
   have hut' := hut
-  simp [tendsto_order] at hut'
+  simp only [tendsto_order, Filter.eventually_atTop, gt_iff_lt] at hut'
   apply And.left at hut'
   obtain ⟨n, hn⟩ := hut' 0 (by exact ENNReal.toReal_pos hx0 hx)
-
   use u ∘ (fun k ↦ k + n)
   constructor
   · simp only [Function.comp_apply]

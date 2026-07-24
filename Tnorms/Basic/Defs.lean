@@ -16,8 +16,13 @@ General TODOs:
     * Spelling of UniformContinuous is ...
     * Spelling of PrincipleOfCharity (should it really be pocat?)
   * Use IsZeroBotClass and make an IsOneTopClass (and IsZeroTopClass?)
+  * Add definition of Pseudo-Archimedean from Product of t-norms paper.
+      This might help with generalizations to partial orders
   * Think again about whether to assume DenselyOrdered or PreconnectedSpace
+      They are equivalent in a ConditionallyCompleteLinearOrder, but in a partial order,
+      neither implies the other.
   * Fix the files in the Other folder so that they compile and prove stuff
+  * Add ordinal sums?
   * Weaken typeclasses when possible
     I'm okay with assuming some things indiscriminately:
     * Completeness
@@ -26,7 +31,8 @@ General TODOs:
     * IsZeroBotClass, IsOneTopClass, Nontrivial
     But I'd like to try and weaken these in particular:
     * LinearOrder (does a PartialOrder or a Lattice suffice?)
-    * FirstCountableTopology
+    * FirstCountableTopology (I think that if we use the mathlib results instead of ContinuousSup,
+        then we can just get rid of this assumption throughout.  More investigation is needed.)
     * DenselyOrdered, PreconnectedSpace
     In general, I just want to be sure that the typeclasses stated are needed.
     If possible, I would like to provide counterexamples to some major results to show that
@@ -37,14 +43,14 @@ General TODOs:
 section Tnorm
 
 -- This could be "weakened" to a ConditionallyCompleteLinearOrder, but in this
---   case, those are equivalently, since we have a top (1) and a bottom (0)
+--   case, those are equivalent, since we have a top (1) and a bottom (0)
 @[ext]
-class Tnorm (M : Type*) [CompleteLinearOrder M] [TopologicalSpace M] extends CommMonoidWithZero M,
-  IsOrderedMonoid M, OneTop M, OrderTopology M
+class Tnorm (M : Type*) [CompleteLinearOrder M] [TopologicalSpace M] extends
+  CommMonoidWithZero M, IsOrderedMonoid M, IsTopOneClass M, OrderTopology M
 
 variable {M : Type*} [CompleteLinearOrder M] [TopologicalSpace M]
 
-@[ext]
+@[ext high]
 lemma ext_mul {T₁ T₂ : Tnorm M} (h : ∀ a b : M, T₁.mul a b = T₂.mul a b) : T₁ = T₂ := by
   have h1 : T₁.one = T₂.one := by
     have ht : T₁.one = ⊤ :=
@@ -61,11 +67,10 @@ lemma ext_mul {T₁ T₂ : Tnorm M} (h : ∀ a b : M, T₁.mul a b = T₂.mul a 
     rw [@npow_eq_pow M T₁.toMonoid, @npow_eq_pow M T₂.toMonoid]
     induction n with
     | zero =>
-      rw [@pow_zero, @pow_zero]
+      rw [pow_zero, @pow_zero M T₁.toMonoid]
       exact h1
     | succ n ih =>
-      simp [@pow_succ, @pow_succ, HMul.hMul, hm]
-      grind
+      simp [pow_succ, @pow_succ M T₁.toMonoid, HMul.hMul, hm, ih]
   · have ht : T₁.zero = ⊥ :=
       @zero_eq_bot M _ T₁.toCommMonoidWithZero T₁.toIsOrderedMonoid _ T₁.toOneTop
     have ht' : T₂.zero = ⊥ := zero_eq_bot
@@ -79,45 +84,39 @@ section LeftRightContinuousMul
 
 -- Basics of Left and Right Continuous Multiplication
 
-class LeftContinuousMul (M : Type*) [Mul M] [Preorder M]
-  [TopologicalSpace M] where
-  left_cont : ∀ x y : ℕ → M, ∀ p q : M, Monotone x → Monotone y →
-    Filter.Tendsto x Filter.atTop (nhds p)
-    → Filter.Tendsto y Filter.atTop (nhds q)
-    → Filter.Tendsto (fun n => (x n) * (y n)) Filter.atTop (nhds (p * q))
-class RightContinuousMul (M : Type*) [Mul M] [Preorder M]
-  [TopologicalSpace M] where
-  right_cont : ∀ x y : ℕ → M, ∀ p q : M, Antitone x → Antitone y →
+variable (M : Type*) [Mul M] [Preorder M] [TopologicalSpace M]
+
+class LeftContinuousMul where
+  monotone_continuous_mul : ∀ x y : ℕ → M, ∀ p q : M, Monotone x → Monotone y →
     Filter.Tendsto x Filter.atTop (nhds p)
     → Filter.Tendsto y Filter.atTop (nhds q)
     → Filter.Tendsto (fun n => (x n) * (y n)) Filter.atTop (nhds (p * q))
 
-lemma left_cont {M : Type*} [Mul M] [Preorder M]
-    [TopologicalSpace M] [LeftContinuousMul M] : ∀ x y : ℕ → M, ∀ p q : M,
+class RightContinuousMul where
+  antitone_continuous_mul : ∀ x y : ℕ → M, ∀ p q : M, Antitone x → Antitone y →
+    Filter.Tendsto x Filter.atTop (nhds p)
+    → Filter.Tendsto y Filter.atTop (nhds q)
+    → Filter.Tendsto (fun n => (x n) * (y n)) Filter.atTop (nhds (p * q))
+
+lemma monotone_continuous_mul [LeftContinuousMul M] : ∀ x y : ℕ → M, ∀ p q : M,
     Monotone x → Monotone y →
     Filter.Tendsto x Filter.atTop (nhds p)
     → Filter.Tendsto y Filter.atTop (nhds q)
     → Filter.Tendsto (fun n => (x n) * (y n)) Filter.atTop (nhds (p * q)) := by
-  exact fun x y p q a a_1 a_2 a_3 ↦ LeftContinuousMul.left_cont x y p q a a_1 a_2 a_3
-lemma right_cont {M : Type*} [Mul M] [Preorder M]
-    [TopologicalSpace M] [RightContinuousMul M] : ∀ x y : ℕ → M, ∀ p q : M,
+  exact fun x y p q a a_1 a_2 a_3 ↦ LeftContinuousMul.monotone_continuous_mul x y p q a a_1 a_2 a_3
+
+lemma antitone_continuous_mul [RightContinuousMul M] : ∀ x y : ℕ → M, ∀ p q : M,
     Antitone x → Antitone y →
     Filter.Tendsto x Filter.atTop (nhds p)
     → Filter.Tendsto y Filter.atTop (nhds q)
     → Filter.Tendsto (fun n => (x n) * (y n)) Filter.atTop (nhds (p * q)) := by
-  exact fun x y p q a a_1 a_2 a_3 ↦ RightContinuousMul.right_cont x y p q a a_1 a_2 a_3
+  exact fun x y p q a a_1 a_2 a_3 ↦ RightContinuousMul.antitone_continuous_mul x y p q a a_1 a_2 a_3
 
+instance [ContinuousMul M] : LeftContinuousMul M where
+  monotone_continuous_mul _ _ _ _ _ _ := Filter.Tendsto.mul
 
-instance {M : Type*} [CommMonoid M] [PartialOrder M]
-  [TopologicalSpace M] [ContinuousMul M] : LeftContinuousMul M where
-  left_cont := by
-    intro x y p q _ _
-    exact Filter.Tendsto.mul
-instance {M : Type*} [CommMonoid M] [PartialOrder M]
-  [TopologicalSpace M] [ContinuousMul M] : RightContinuousMul M where
-  right_cont := by
-    intro x y p q _ _
-    exact Filter.Tendsto.mul
+instance [ContinuousMul M] : RightContinuousMul M where
+  antitone_continuous_mul _ _ _ _ _ _ := Filter.Tendsto.mul
 
 
 end LeftRightContinuousMul
@@ -126,8 +125,7 @@ end LeftRightContinuousMul
 
 section FuzzyLogic
 
-
-class IsFuzzyLogic (M : Type*) [CompleteLinearOrder M] [TopologicalSpace M] [Tnorm M] extends
+class abbrev IsFuzzyLogic (M : Type*) [CompleteLinearOrder M] [TopologicalSpace M] [Tnorm M] :=
   LeftContinuousMul M, FirstCountableTopology M
 
 variable {M : Type*} [CompleteLinearOrder M] [TopologicalSpace M] [Tnorm M] [IsFuzzyLogic M]
@@ -160,7 +158,8 @@ lemma mul_LImp (p q : M) : p * (p ⇒ q) ≤ q := by
     grind [le_one]
   obtain ⟨u, hum, hut, hus⟩ := exists_seq_tendsto_sSup hre hrbd
   simp only [Set.mem_setOf_eq] at hus
-  have ht := left_cont (fun n ↦ p) u p (p ⇒ q) monotone_const hum tendsto_const_nhds hut
+  have ht := monotone_continuous_mul _ (fun n ↦ p) u p (p ⇒ q) monotone_const hum
+    tendsto_const_nhds hut
   simp only [LImp_def, tendsto_order, Filter.eventually_atTop, gt_iff_lt] at ht
   apply And.left at ht
   contrapose! ht
@@ -207,3 +206,54 @@ lemma map_LImp (M N : Type*)
 
 
 end FuzzyLogic
+
+section
+
+-- abbrev StrictlyMonotone := PosMulStrictMono
+-- abbrev Cancellative := IsCancelMulZero
+
+abbrev IsNontrivial {M : Type*} [Zero M] [One M] (p : M) := p ≠ 0 ∧ p ≠ 1
+
+variable (M : Type*)
+
+@[mk_iff]
+class ConditionalCancellative [Mul M] [Zero M] where
+  right_cancel_of_mul_ne_zero : ∀ {p q r : M}, r * p ≠ 0 → q * p = r * p → q = r
+  left_cancel_of_mul_ne_zero : ∀ {p q r : M}, p * r ≠ 0 → p * q = p * r → q = r
+
+@[mk_iff]
+class MulArchimedeanDualWithZero [Preorder M] [MonoidWithZero M] where
+  arch : ∀ {x y : M}, 0 < x → y < 1 → ∃ n : ℕ, y ^ n < x
+
+@[mk_iff]
+class NoNontrivialIdempotents [Mul M] [Zero M] [One M] where
+  no_idem : ∀ p : M, IsIdempotentElem p → ¬ IsNontrivial p
+
+@[mk_iff]
+class abbrev Strict [TopologicalSpace M] [Mul M] [Zero M] [Preorder M] :=
+  ContinuousMul M, PosMulStrictMono M
+
+class Nilpotent [TopologicalSpace M] [MonoidWithZero M] extends ContinuousMul M where
+  nilpt : ∀ p : M, p ≠ 1 → IsNilpotent p
+
+variable [Zero M] [One M]
+
+@[mk_iff]
+class NontrivialZeroOne where
+  exists_ne : ∃ a : M, a ≠ 0 ∧ a ≠ 1
+
+@[mk_iff]
+class SubsingletonZeroOne where
+  allEq_zero_or_one : ∀ a : M, a = 0 ∨ a = 1
+
+variable {M}
+
+lemma eq_one_of_ne_zero [SubsingletonZeroOne M] {a : M} (ha : a ≠ 0) : a = 1 := by
+  have := SubsingletonZeroOne.allEq_zero_or_one a
+  grind
+
+lemma eq_zero_of_ne_one [SubsingletonZeroOne M] {a : M} (ha : a ≠ 1) : a = 0 := by
+  have := SubsingletonZeroOne.allEq_zero_or_one a
+  grind
+
+end

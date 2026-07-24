@@ -7,126 +7,146 @@ Authors: Noah Walker
 import Mathlib
 import Tnorms.Basic.Defs
 
-section LeftRightContinuousMul
-
 /-!
-Lemmas needed to prove that Left + Right Continuous Mul gives a Continuous Mul
+Here we prove that multiplication on a t-norm is continuous if and only if it is left adn right
+  continuous. The `ConditionallyCompleteLinearOrder` assumption can't be weakened.  See the
+  counterexample in the Counterexamples folder.
 
 TODO:
-  * Pick better names for some of these things
-  * General proof cleanup
-  * File docstring
-  * Can we weaken assumptions?
+  * We should be able to dualize things better after #41558 is merged
 -/
 
-lemma exists_index_eq_sInf_of_lt_limit {M : Type*} [TopologicalSpace M]
-    [ConditionallyCompleteLinearOrder M] [OrderTopology M]
-    {x : ℕ → M} {p : M}
+section LeftRightContinuousMul
+
+variable {M : Type*} [TopologicalSpace M] [ConditionallyCompleteLinearOrder M] [OrderTopology M]
+
+private lemma aux_sInf_eq_sInf {x : ℕ → M} {p r : M}
+    (hx : Filter.Tendsto x Filter.atTop (nhds p)) (n m : ℕ)
+    (hr : sInf (x '' Set.Ici n) < r)
+    (h : ∀ k, m ≤ k → r < x k) :
+    sInf (x '' Set.Ici n) = sInf (x '' Set.Ico n m) := by
+  refine csInf_eq_csInf_of_forall_exists_le ?_ ?_
+  · simp only [Set.mem_image, Set.mem_Ici, Set.mem_Ico, exists_exists_and_eq_and,
+      forall_exists_index, and_imp, forall_apply_eq_imp_iff₂]
+    contrapose! hr
+    rw [le_csInf_iff]
+    · grind
+    · exact BddBelow.mono (by simp) (Filter.Tendsto.bddBelow_range hx)
+    · simp
+  · simp
+    grind
+
+private lemma exists_index_eq_sInf_of_lt_limit {x : ℕ → M} {p : M}
     (hx : Filter.Tendsto x Filter.atTop (nhds p)) (n : ℕ)
     (hs : sInf (x '' Set.Ici n) < p) :
     ∃ k ∈ Set.Ici n, x k = sInf (x '' Set.Ici n) := by
-  let q := sInf (x '' Set.Ici n)
-  by_cases! hpq : ∃ r, q < r ∧ r < p
+  by_cases! hpq : ∃ r, sInf (x '' Set.Ici n) < r ∧ r < p
   · obtain ⟨r, hqr, hrp⟩ := hpq
     have hx₀ := hx
     rw [tendsto_order] at hx
     obtain ⟨hx, hx'⟩ := hx
     have hx'' := hx r hrp
-    simp at hx''
+    rw [Filter.eventually_atTop] at hx''
     obtain ⟨m, hm⟩ := hx''
     have hnm : n < m := by
       contrapose! hm
       apply exists_lt_of_csInf_lt at hqr
       · grind
       · simp
-    suffices sInf (x '' Set.Ici n) = sInf (x '' Set.Ico n m) by
-      rw [this]
-      suffices sInf (x '' Set.Ico n m) ∈ x '' Set.Ico n m by grind
-      refine Set.Nonempty.csInf_mem ?_ ?_
-      · simp [hnm]
-      · exact Set.Finite.image _ (Set.finite_Ico _ _)
-    refine csInf_eq_csInf_of_forall_exists_le ?_ ?_
-    · simp
-      suffices ¬ (∀ b : ℕ, n ≤ b → r < x b) by grind
-      by_contra! hn
-      suffices r ≤ q by grind
-      rw [le_csInf_iff]
-      · grind
-      · exact BddBelow.mono (by simp) (Filter.Tendsto.bddBelow_range hx₀)
-      · simp
-    · simp
-      grind
+    rw [aux_sInf_eq_sInf hx₀ n m hqr hm]
+    suffices sInf (x '' Set.Ico n m) ∈ x '' Set.Ico n m by grind
+    refine Set.Nonempty.csInf_mem ?_ ?_
+    · simp [hnm]
+    · exact Set.Finite.image _ (Set.finite_Ico _ _)
   · contrapose! hs
-    refine le_csInf ?_ ?_
-    · simp
-    . simp
-      intro k hnk
-      specialize hs k
-      have hxk : sInf (x '' Set.Ici n) ≤ x k := by
-        refine csInf_le ?_ ?_
-        · exact BddBelow.mono (by simp) (Filter.Tendsto.bddBelow_range hx)
-        · grind
-      grind
+    refine le_csInf (by simp) ?_
+    simp only [Set.mem_image, Set.mem_Ici, forall_exists_index, and_imp, forall_apply_eq_imp_iff₂]
+    intro k hnk
+    specialize hs k
+    have hxk : sInf (x '' Set.Ici n) ≤ x k := by
+      refine csInf_le ?_ (by grind)
+      exact BddBelow.mono (by simp) (Filter.Tendsto.bddBelow_range hx)
+    grind
 
-lemma aux_mono_of_conv {M : Type*} [TopologicalSpace M] [ConditionallyCompleteLinearOrder M]
-    [OrderTopology M] {x : ℕ → M} {p : M} (hx : Filter.Tendsto x Filter.atTop (nhds p)) :
-    Monotone (fun n ↦ sInf (x '' Set.Ici n)) ∧
-    (∀ n : ℕ, ((fun n ↦ sInf (x '' Set.Ici n)) n) ≤ (x n)) ∧
+private lemma aux_mono_of_tendsto {x : ℕ → M} {p : M}
+    (hx : Filter.Tendsto x Filter.atTop (nhds p)) :
+    Monotone (fun n ↦ sInf (x '' Set.Ici n)) := by
+  intro n k hnk
+  refine csInf_le_csInf ?_ (by simp) <| Set.image_mono <| by grind
+  exact BddBelow.mono (by simp) (Filter.Tendsto.bddBelow_range hx)
+
+private lemma aux_le_of_tendsto {x : ℕ → M} {p : M} (hx : Filter.Tendsto x Filter.atTop (nhds p))
+    (n : ℕ) :
+    sInf (x '' Set.Ici n) ≤ x n := by
+  refine csInf_le ?_ (by grind)
+  exact BddBelow.mono (by simp) (Filter.Tendsto.bddBelow_range hx)
+
+private lemma aux_tendsto_sInf_of_tendsto {x : ℕ → M} {p : M}
+    (hx : Filter.Tendsto x Filter.atTop (nhds p)) :
     Filter.Tendsto (fun n ↦ sInf (x '' Set.Ici n)) Filter.atTop (nhds p) := by
-  constructor; swap; constructor; rotate_right
-  · intro n k hnk
-    refine csInf_le_csInf ?_ (by simp) ?_
-    · exact BddBelow.mono (by simp) (Filter.Tendsto.bddBelow_range hx)
-    · refine Set.image_mono ?_
-      grind
-  · intro n
-    refine csInf_le ?_ ?_
-    · exact BddBelow.mono (by simp) (Filter.Tendsto.bddBelow_range hx)
+  have hx₀ := hx
+  simp only [tendsto_order, Filter.eventually_atTop, gt_iff_lt] at hx ⊢
+  obtain ⟨hx, hx'⟩ := hx
+  constructor
+  · intro q hqp
+    specialize hx q hqp
+    obtain ⟨k, hx⟩ := hx
+    use k
+    intro m hmk
+    by_cases! hap : sInf (x '' Set.Ici m) ≥ p
     · grind
-  · have hx₀ := hx
-    rw [tendsto_order]
-    rw [tendsto_order] at hx
-    obtain ⟨hx, hx'⟩ := hx
-    constructor
-    · intro q hqp
-      specialize hx q hqp
-      simp; simp at hx
-      obtain ⟨k, hx⟩ := hx
-      use k
-      intro m hmk
-      by_cases! hap : (fun n ↦ sInf (x '' Set.Ici n)) m ≥ p
-      · grind
-      · obtain ⟨l, hl, hla⟩ := exists_index_eq_sInf_of_lt_limit hx₀ m hap
-        grind
-    · intro q hpq
-      simp at *
-      specialize hx' q hpq
-      obtain ⟨k, hk⟩ := hx'
-      use k
-      intro m hkm
-      specialize hk m hkm
-      refine csInf_lt_of_lt ?_ (by grind) hk
-      exact BddBelow.mono (by simp) (Filter.Tendsto.bddBelow_range hx₀)
+    · obtain ⟨l, hl, hla⟩ := exists_index_eq_sInf_of_lt_limit hx₀ m hap
+      grind
+  · intro q hpq
+    specialize hx' q hpq
+    obtain ⟨k, hk⟩ := hx'
+    use k
+    intro m hkm
+    specialize hk m hkm
+    refine csInf_lt_of_lt ?_ (by grind) hk
+    exact BddBelow.mono (by simp) (Filter.Tendsto.bddBelow_range hx₀)
 
-lemma mono_of_conv' {M : Type*} [TopologicalSpace M] [ConditionallyCompleteLinearOrder M]
-    [OrderTopology M] {x : ℕ → M} {p q : M} (hxq : ∀ n, q < x n)
+lemma mono_of_tendsto {x : ℕ → M} {p : M} (hx : Filter.Tendsto x Filter.atTop (nhds p)) :
+    ∃ a : ℕ → M, Monotone a ∧ (∀ n : ℕ, (a n) ≤ (x n)) ∧
+    Filter.Tendsto a Filter.atTop (nhds p) := by
+  use (fun n ↦ sInf (x '' Set.Ici n))
+  constructorm* _ ∧ _
+  · exact aux_mono_of_tendsto hx
+  · exact aux_le_of_tendsto hx
+  · exact aux_tendsto_sInf_of_tendsto hx
+
+lemma mono_of_tendsto' {x : ℕ → M} {p q : M} (hxq : ∀ n, q < x n)
     (hx : Filter.Tendsto x Filter.atTop (nhds p)) :
     ∃ a : ℕ → M, Monotone a ∧ (∀ n : ℕ, a n ≤ x n) ∧ (∀ n, q ≤ a n) ∧
     Filter.Tendsto a Filter.atTop (nhds p) := by
   use (fun n ↦ sInf (x '' Set.Ici n))
-  simp only [aux_mono_of_conv hx, implies_true, and_true, true_and]
-  intro n
-  exact le_csInf (by simp) (by grind)
+  constructorm* _ ∧ _
+  · exact aux_mono_of_tendsto hx
+  · exact aux_le_of_tendsto hx
+  · intro n
+    exact le_csInf (by simp) (by grind)
+  · exact aux_tendsto_sInf_of_tendsto hx
 
-lemma mono_of_conv {M : Type*} [TopologicalSpace M] [ConditionallyCompleteLinearOrder M]
-    [OrderTopology M] {x : ℕ → M} {p : M} (hx : Filter.Tendsto x Filter.atTop (nhds p)) :
-    ∃ a : ℕ → M, Monotone a ∧ (∀ n : ℕ, (a n) ≤ (x n)) ∧
-    Filter.Tendsto a Filter.atTop (nhds p) := by
-  use (fun n ↦ sInf (x '' Set.Ici n))
-  exact aux_mono_of_conv hx
 
-lemma exists_index_eq_sSup_of_limit_lt {M : Type*} [TopologicalSpace M]
-    [ConditionallyCompleteLinearOrder M] [OrderTopology M]
+
+
+private lemma aux_sSup_eq_sSup {x : ℕ → M} {p r : M}
+    (hx : Filter.Tendsto x Filter.atTop (nhds p)) (n m : ℕ)
+    (hr : sSup (x '' Set.Ici n) > r)
+    (h : ∀ k, m ≤ k → r > x k) :
+    sSup (x '' Set.Ici n) = sSup (x '' Set.Ico n m) := by
+  refine csSup_eq_csSup_of_forall_exists_le ?_ ?_
+  · simp only [Set.mem_image, Set.mem_Ici, Set.mem_Ico, exists_exists_and_eq_and,
+      forall_exists_index, and_imp, forall_apply_eq_imp_iff₂]
+    contrapose! hr
+    rw [csSup_le_iff]
+    · grind
+    · exact BddAbove.mono (by simp) (Filter.Tendsto.bddAbove_range hx)
+    · simp
+  · simp
+    grind
+
+private lemma exists_index_eq_sSup_of_limit_lt
     {x : ℕ → M} {p : M}
     (hx : Filter.Tendsto x Filter.atTop (nhds p)) (n : ℕ)
     (hs : p < sSup (x '' Set.Ici n)) :
@@ -138,102 +158,90 @@ lemma exists_index_eq_sSup_of_limit_lt {M : Type*} [TopologicalSpace M]
     rw [tendsto_order] at hx
     obtain ⟨hx, hx'⟩ := hx
     have hx'' := hx' r hrp
-    simp at hx''
+    rw [Filter.eventually_atTop] at hx''
     obtain ⟨m, hm⟩ := hx''
     have hnm : n < m := by
       contrapose! hm
       apply exists_lt_of_lt_csSup at hqr
       · grind
       · simp
-    suffices sSup (x '' Set.Ici n) = sSup (x '' Set.Ico n m) by
-      rw [this]
-      suffices sSup (x '' Set.Ico n m) ∈ x '' Set.Ico n m by grind
-      refine Set.Nonempty.csSup_mem ?_ ?_
-      · simp [hnm]
-      · exact Set.Finite.image _ (Set.finite_Ico _ _)
-    refine csSup_eq_csSup_of_forall_exists_le ?_ ?_
-    · simp
-      suffices ¬ (∀ b : ℕ, n ≤ b → r > x b) by grind
-      by_contra! hn
-      suffices q ≤ r by grind
-      rw [csSup_le_iff]
-      · grind
-      · exact BddAbove.mono (by simp) (Filter.Tendsto.bddAbove_range hx₀)
-      · simp
-    · simp
-      grind
+    rw [aux_sSup_eq_sSup hx₀ n m hqr hm]
+    suffices sSup (x '' Set.Ico n m) ∈ x '' Set.Ico n m by grind
+    refine Set.Nonempty.csSup_mem ?_ ?_
+    · simp [hnm]
+    · exact Set.Finite.image _ (Set.finite_Ico _ _)
   · contrapose! hs
-    refine csSup_le ?_ ?_
-    · simp
-    . simp
-      intro k hnk
-      specialize hs k
-      have hxk : x k ≤ sSup (x '' Set.Ici n)  := by
-        refine le_csSup ?_ ?_
-        · exact BddAbove.mono (by simp) (Filter.Tendsto.bddAbove_range hx)
-        · grind
+    refine csSup_le (by simp) ?_
+    simp only [Set.mem_image, Set.mem_Ici, forall_exists_index, and_imp, forall_apply_eq_imp_iff₂]
+    intro k hnk
+    specialize hs k
+    have hxk : x k ≤ sSup (x '' Set.Ici n)  := by
+      refine le_csSup ?_ (by grind)
+      exact BddAbove.mono (by simp) (Filter.Tendsto.bddAbove_range hx)
+    grind
+
+private lemma aux_anti_of_tendsto {x : ℕ → M} {p : M}
+    (hx : Filter.Tendsto x Filter.atTop (nhds p)) :
+    Antitone (fun n ↦ sSup (x '' Set.Ici n)) := by
+  intro n k hnk
+  refine csSup_le_csSup ?_ (by simp) <| Set.image_mono <| by grind
+  exact BddAbove.mono (by simp) (Filter.Tendsto.bddAbove_range hx)
+
+private lemma aux_ge_of_tendsto {x : ℕ → M} {p : M} (hx : Filter.Tendsto x Filter.atTop (nhds p))
+    (n : ℕ) :
+    x n ≤ sSup (x '' Set.Ici n) := by
+  refine le_csSup ?_ (by grind)
+  exact BddAbove.mono (by simp) (Filter.Tendsto.bddAbove_range hx)
+
+private lemma aux_tendsto_sSup_of_tendsto {x : ℕ → M} {p : M}
+    (hx : Filter.Tendsto x Filter.atTop (nhds p)) :
+    Filter.Tendsto (fun n ↦ sSup (x '' Set.Ici n)) Filter.atTop (nhds p) := by
+  have hx₀ := hx
+  simp only [tendsto_order, Filter.eventually_atTop, gt_iff_lt] at hx ⊢
+  obtain ⟨hx, hx'⟩ := hx
+  constructor
+  · intro q hqp
+    specialize hx q hqp
+    obtain ⟨k, hk⟩ := hx
+    use k
+    intro m hmk
+    specialize hk m hmk
+    refine lt_csSup_of_lt ?_ (by grind) hk
+    exact BddAbove.mono (by simp) (Filter.Tendsto.bddAbove_range hx₀)
+  · intro q hpq
+    specialize hx' q hpq
+    obtain ⟨k, hk⟩ := hx'
+    use k
+    intro m hkm
+    by_cases! hap : sSup (x '' Set.Ici m) ≤ p
+    · grind
+    · obtain ⟨l, hl, hla⟩ := exists_index_eq_sSup_of_limit_lt hx₀ m hap
       grind
 
-lemma anti_of_conv {M : Type*} [TopologicalSpace M] [ConditionallyCompleteLinearOrder M]
-    [OrderTopology M] {x : ℕ → M} {p : M} (hx : Filter.Tendsto x Filter.atTop (nhds p)) :
+lemma anti_of_tendsto {x : ℕ → M} {p : M} (hx : Filter.Tendsto x Filter.atTop (nhds p)) :
     ∃ a : ℕ → M, Antitone a ∧ (∀ n : ℕ, (x n) ≤ (a n)) ∧
     Filter.Tendsto a Filter.atTop (nhds p) := by
-  let a : ℕ → M := fun n => sSup (x '' Set.Ici n)
-  use a
-  constructor; swap; constructor; rotate_right
-  · intro n k hnk
-    refine csSup_le_csSup ?_ ?_ ?_
-    · exact BddAbove.mono (by simp) (Filter.Tendsto.bddAbove_range hx)
-    · simp
-    · refine Set.image_mono ?_
-      grind
-  · intro n
-    refine le_csSup ?_ ?_
-    · exact BddAbove.mono (by simp) (Filter.Tendsto.bddAbove_range hx)
-    · grind
-  · have hx₀ := hx
-    rw [tendsto_order]
-    rw [tendsto_order] at hx
-    obtain ⟨hx, hx'⟩ := hx
-    constructor
-    · intro q hpq
-      simp at *
-      specialize hx q hpq
-      obtain ⟨k, hk⟩ := hx
-      use k
-      intro m hkm
-      specialize hk m hkm
-      refine lt_csSup_of_lt ?_ (by grind) hk
-      exact BddAbove.mono (by simp) (Filter.Tendsto.bddAbove_range hx₀)
-    · intro q hqp
-      specialize hx' q hqp
-      simp; simp at hx'
-      obtain ⟨k, hx⟩ := hx'
-      use k
-      intro m hmk
-      by_cases! hap : a m > p
-      · obtain ⟨l, hl, hla⟩ := exists_index_eq_sSup_of_limit_lt hx₀ m hap
-        grind
-      · grind
+  use (fun n => sSup (x '' Set.Ici n))
+  constructorm* _ ∧ _
+  · exact aux_anti_of_tendsto hx
+  · exact aux_ge_of_tendsto hx
+  · exact aux_tendsto_sSup_of_tendsto hx
 
 
-
-instance {M : Type*} [CommMonoid M] [TopologicalSpace M] [FirstCountableTopology M]
-    [ConditionallyCompleteLinearOrder M] [OrderTopology M] [IsOrderedMonoid M]
+instance [CommMonoid M] [FirstCountableTopology M] [IsOrderedMonoid M]
     [LeftContinuousMul M] [RightContinuousMul M] : ContinuousMul M where
   continuous_mul := by
     refine SeqContinuous.continuous ?_
     intro z (p, q) hz
     rw [Prod.tendsto_iff] at hz
     obtain ⟨hx, hy⟩ := hz
-
-    let ⟨a, ha⟩ := mono_of_conv hx; let ⟨b, hb⟩ := anti_of_conv hx
-    let ⟨c, hc⟩ := mono_of_conv hy; let ⟨d, hd⟩ := anti_of_conv hy
-
-    let hbel := left_cont a c p q ha.1 hc.1 ha.2.2 hc.2.2
-    let habo := right_cont b d p q hb.1 hd.1 hb.2.2 hd.2.2
-    apply tendsto_of_tendsto_of_tendsto_of_le_of_le hbel habo
-
+    let ⟨a, ha⟩ := mono_of_tendsto hx
+    let ⟨b, hb⟩ := anti_of_tendsto hx
+    let ⟨c, hc⟩ := mono_of_tendsto hy
+    let ⟨d, hd⟩ := anti_of_tendsto hy
+    apply tendsto_of_tendsto_of_tendsto_of_le_of_le
+      (monotone_continuous_mul _ a c p q ha.1 hc.1 ha.2.2 hc.2.2)
+      (antitone_continuous_mul _ b d p q hb.1 hd.1 hb.2.2 hd.2.2)
     · intro n
       simp only [Function.comp_apply]
       exact mul_le_mul' (ha.2.1 n) (hc.2.1 n)
@@ -246,55 +254,33 @@ end LeftRightContinuousMul
 
 section ContinuousMul
 
-/- Under the right hypotheses the multiplication only needs to be continuous in
-  one variable
--/
+variable {M : Type*} [TopologicalSpace M] [ConditionallyCompleteLinearOrder M]
+    [CommMonoid M] [IsOrderedMonoid M] [OrderTopology M] [FirstCountableTopology M]
 
-theorem cont_both_vars {M : Type*} [TopologicalSpace M] [ConditionallyCompleteLinearOrder M]
-    [CommMonoid M] [IsOrderedMonoid M] [OrderTopology M] [FirstCountableTopology M] :
-    Continuous (fun p : M × M ↦ p.1 * p.2) ↔
-    (∀ p : M, Continuous (fun q : M => p * q)) ∧ (∀ p : M, Continuous (fun q : M => q * p)) := by
+theorem continuousMul_iff_separatelyContinuousMul :
+    ContinuousMul M ↔ SeparatelyContinuousMul M := by
   constructor
   · intro h
-    constructor
-    · intro p
-      rw [continuous_iff_seqContinuous] at h ⊢
-      intro y q hy
-      have hf : Filter.Tendsto (fun n ↦ (p, y n)) Filter.atTop (nhds (p, q)) := by
-        simp only [Prod.tendsto_iff, tendsto_const_nhds_iff, hy, and_self]
-      exact h hf
-    · intro p
-      rw [continuous_iff_seqContinuous] at h ⊢
-      intro y q hy
-      unfold SeqContinuous at h
-      have hf : Filter.Tendsto (fun n ↦ (y n, p)) Filter.atTop (nhds (q, p)) := by
-        simp [Prod.tendsto_iff, hy]
-      exact h hf
-
+    infer_instance
   · intro ⟨h₁, h₂⟩
+    refine ContinuousMul.mk ?_
     rw [continuous_iff_seqContinuous]
     intro z ⟨p, q⟩ hz
     rw [Prod.tendsto_iff] at hz
     obtain ⟨hx, hy⟩ := hz
     simp only [tendsto_order, Function.comp_apply, Filter.eventually_atTop, gt_iff_lt]
-
-    let ha := mono_of_conv hx
-    let hb := anti_of_conv hx
-    let hc := mono_of_conv hy
-    let hd := anti_of_conv hy
-    obtain ⟨a, hao, haz, hat⟩ := ha
-    obtain ⟨b, hbo, hbz, hbt⟩ := hb
-    obtain ⟨c, hco, hcz, hct⟩ := hc
-    obtain ⟨d, hdo, hdz, hdt⟩ := hd
-
+    obtain ⟨a, hao, haz, hat⟩ := mono_of_tendsto hx
+    obtain ⟨b, hbo, hbz, hbt⟩ := anti_of_tendsto hx
+    obtain ⟨c, hco, hcz, hct⟩ := mono_of_tendsto hy
+    obtain ⟨d, hdo, hdz, hdt⟩ := anti_of_tendsto hy
     simp_rw [continuous_iff_seqContinuous] at h₁ h₂
-    specialize h₁ p
+    specialize h₁ (a := p)
     constructor
     · intro r hr
       have hc := h₁ hct
       simp only [tendsto_order, Function.comp_apply, Filter.eventually_atTop, gt_iff_lt] at hc
       obtain ⟨N, hc⟩ := hc.1 r hr
-      have ha := h₂ (c N) hat
+      have ha := h₂ (a := c N) hat
       simp only [tendsto_order, Function.comp_apply, Filter.eventually_atTop, gt_iff_lt] at ha
       obtain ⟨M, ha⟩ := ha.1 r (by grind)
       use N ⊔ M
@@ -305,7 +291,7 @@ theorem cont_both_vars {M : Type*} [TopologicalSpace M] [ConditionallyCompleteLi
       have hd := h₁ hdt
       simp only [tendsto_order, Function.comp_apply, Filter.eventually_atTop, gt_iff_lt] at hd
       obtain ⟨N, hd⟩ := hd.2 r hr
-      have hb := h₂ (d N) hbt
+      have hb := h₂ (a := d N) hbt
       simp only [tendsto_order, Function.comp_apply, Filter.eventually_atTop, gt_iff_lt] at hb
       obtain ⟨M, hb⟩ := hb.2 r (by grind)
       use N ⊔ M
@@ -313,11 +299,29 @@ theorem cont_both_vars {M : Type*} [TopologicalSpace M] [ConditionallyCompleteLi
       refine lt_of_le_of_lt ?_ (hb n (by grind))
       exact mul_le_mul' (hbz n) <| le_trans (hdz n) (hdo (le_of_max_le_left hn))
 
-
-theorem cont_one_var {M : Type*} [TopologicalSpace M] [ConditionallyCompleteLinearOrder M]
-    [CommMonoid M] [IsOrderedMonoid M] [OrderTopology M] [FirstCountableTopology M] :
-    Continuous (fun p : M × M ↦ p.1 * p.2) ↔
-    (∀ p : M, Continuous (fun q : M => p * q)) := by
-  simp [cont_both_vars, mul_comm]
+theorem continuousMul_iff_leftRightContinuousMul :
+    ContinuousMul M ↔ LeftContinuousMul M ∧ RightContinuousMul M:= by
+  constructor
+  · exact fun _ ↦ ⟨inferInstance, inferInstance⟩
+  intro ⟨hl, hr⟩
+  refine ContinuousMul.mk ?_
+  rw [continuous_iff_seqContinuous]
+  intro z (p, q) hz
+  rw [Prod.tendsto_iff] at hz
+  obtain ⟨hx, hy⟩ := hz
+  obtain ⟨a, hao, haz, hat⟩ := mono_of_tendsto hx
+  obtain ⟨b, hbo, hbz, hbt⟩ := anti_of_tendsto hx
+  obtain ⟨c, hco, hcz, hct⟩ := mono_of_tendsto hy
+  obtain ⟨d, hdo, hdz, hdt⟩ := anti_of_tendsto hy
+  have : (fun a : M × M ↦ a.1 * a.2) ∘ z = (fun n : ℕ ↦ (z n).1 * (z n).2) := by grind
+  rw [this]
+  have hac : (fun n ↦ a n * c n) ≤ (fun n : ℕ ↦ (z n).1 * (z n).2) := by
+    intro n
+    simp [mul_le_mul' (haz n) (hcz n)]
+  have hbd : (fun n : ℕ ↦ (z n).1 * (z n).2) ≤ (fun n ↦ b n * d n) := by
+    intro n
+    simp [mul_le_mul' (hbz n) (hdz n)]
+  exact Filter.Tendsto.squeeze (monotone_continuous_mul M a c p q hao hco hat hct)
+    (antitone_continuous_mul M b d p q hbo hdo hbt hdt) hac hbd
 
 end ContinuousMul

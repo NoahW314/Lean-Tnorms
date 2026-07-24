@@ -5,43 +5,30 @@ Authors: Noah Walker
 -/
 
 import Mathlib
-import Tnorms.Basic.ContinuousMul
 import Tnorms.Basic.Algebra
 import Tnorms.Util.Mathlib
 
 /-!
-TODOs:
-  * Move typeclass defs to Defs file
-  * Prove things about the typeclass in an organized way
-  * General proof cleanup
-  * File docstring
-  * Weaken assumptions on typeclasses
+Prove things about properties of t-norms related to continuity.  In particular about
+  `MulArchimedeanDualWithZero` and `Nilpotent`.  We don't need to prove much about `Strict`
+  because it is a class abbrev.  Its properties are largely just inherited from `ContinuousMul` and
+  `PosMulStrictMono`.
+
+The main result of this file is a classification of continuous archimedean t-norms.  Every
+  continuous archimedean t-norm on a linear order is either nilpotent or strict.
 -/
 
 @[mk_iff]
 class Strict (M : Type*) [TopologicalSpace M] [CommMonoidWithZero M] [PartialOrder M] : Prop
   extends ContinuousMul M, StrictlyMonotone M
 
-class Nilpotent (M : Type*) [TopologicalSpace M] [CommMonoidWithZero M] [PartialOrder M] : Prop
-    extends ContinuousMul M where
-  nilpt : ∀ p : M, p ≠ 1 → IsNilpotent p
+section Archimedean
 
-instance instNilptOfSubsingleton {M : Type*} [TopologicalSpace M]
-    [CommMonoidWithZero M] [PartialOrder M] [Subsingleton M] : Nilpotent M where
-  nilpt := by simp
-
-lemma nilpt_el_of_nilpt (M : Type*) [TopologicalSpace M] [CommMonoidWithZero M] [PartialOrder M]
-    [ZeroLEOneClass M] [Nontrivial M] [DenselyOrdered M] [Nilpotent M] : ¬ IsReduced M := by
-  simp only [isReduced_iff, not_forall]
-  obtain ⟨x, hx⟩ := exists_between (zero_lt_one' M)
-  use x
-  simp only [exists_prop]
-  grind [Nilpotent.nilpt]
+variable [TopologicalSpace M] [CommMonoidWithZero M]
 
 -- Proposition 2.6
-lemma idempt_iff_exists_pow_seq_tendsto {M : Type*} [PartialOrder M] [CommMonoidWithZero M]
-    [IsOrderedMonoid M] [OneTop M] [TopologicalSpace M] [OrderTopology M]
-    [T2Space M] [RightContinuousMul M] (a : M) :
+lemma idempt_iff_exists_pow_seq_tendsto [Preorder M] [IsOrderedMonoid M]
+    [IsTopOneClass M] [T2Space M] [RightContinuousMul M] (a : M) :
     IsIdempotentElem a ↔ ∃ p : M, Filter.Tendsto (p ^ ·) Filter.atTop (nhds a) := by
   constructor
   · intro ha
@@ -63,17 +50,11 @@ lemma idempt_iff_exists_pow_seq_tendsto {M : Type*} [PartialOrder M] [CommMonoid
         intro m hnm
         rw [← pow_add]
         grind
-      · intro b hab
-        obtain ⟨n, hp2⟩ := hp2 b hab
-        use n
-        intro m hnm
-        rw [← pow_add]
-        grind
-    · have := pow_right_anti₀ (nonneg p) (le_one p)
-      exact right_cont (p ^ ·) (p ^ ·) a a this this hp hp
+    · have := pow_right_anti₀ zero_le (le_one (a := p))
+      exact antitone_continuous_mul _ (p ^ ·) (p ^ ·) a a this this hp hp
 
-lemma exists_pow_tendsto {M : Type*} [TopologicalSpace M] [ConditionallyCompleteLinearOrder M]
-    [OrderTopology M] [CommMonoidWithZero M] [IsOrderedMonoid M]
+lemma exists_pow_tendsto [ConditionallyCompletePartialOrderInf M] [InfConvergenceClass M]
+    [IsOrderedMonoid M]
     {p : M} (hp0 : 0 ≤ p) (hp1 : p ≤ 1) :
     ∃ q : M, Filter.Tendsto (p ^ ·) Filter.atTop (nhds q) := by
   use ⨅ n, p ^ n
@@ -88,105 +69,174 @@ lemma exists_pow_tendsto {M : Type*} [TopologicalSpace M] [ConditionallyComplete
   · rw [← zero_pow hn]
     exact pow_le_pow_left' hp0 n
 
--- Proposition 2.15 (ii)
-instance {M : Type*} [CompleteLinearOrder M] [TopologicalSpace M] [Tnorm M] [RightContinuousMul M]
-    [ConditionalCancellative M] : MulArchimedeanDualWithZero M := by
-  rw [arch_iff_lim_prop]
-  intro p hp0 hp1
-  have hap : Antitone (p ^ ·) := pow_right_anti₀ (le_of_lt hp0) (le_of_lt hp1)
-  suffices ∃ q : M, Filter.Tendsto (p ^ ·) Filter.atTop (nhds q) by
-    obtain ⟨q, hq⟩ := this
-    suffices q = 0 by
-      rw [← this]
-      exact hq
-    suffices IsIdempotentElem q by
-      rw [IsIdempotentElem] at this
-      nth_rw 3 [← mul_one q] at this
-      suffices hq1 : q < 1 by
-        apply ne_of_lt at hq1
-        contrapose! hq1
-        rw [← mul_one q] at hq1
-        exact ConditionalCancellative.cancel_of_mul_ne_zero hq1 this
-      refine lt_of_le_of_lt ?_ hp1
-      rw [← pow_one p]
-      exact Antitone.le_of_tendsto hap hq 1
-    rw [idempt_iff_exists_pow_seq_tendsto]
-    use p
-  use (⨅ n, p ^ n)
-  refine tendsto_atTop_ciInf hap ?_
-  rw [bddBelow_def]
-  use 0
-  simp only [Set.mem_range, forall_exists_index, forall_apply_eq_imp_iff]
+lemma lt_one_of_tendsto [PartialOrder M] [OrderTopology M] [IsTopOneClass M] [OrderTop M]
+    [IsOrderedMonoid M]
+    {p q : M} (hp1 : p < 1) (hq : Filter.Tendsto (p ^ ·) Filter.atTop (nhds q)) :
+    q < 1 := by
+  rw [lt_one_iff_ne_one]
+  contrapose! hq
+  subst hq
+  rw [one_eq_top]
+  simp only [nhds_top_order, Filter.tendsto_iInf, Filter.tendsto_principal, Set.mem_Ioi,
+    Filter.eventually_atTop, not_forall, not_exists]
+  use p, (by rwa [← one_eq_top])
   intro n
-  exact nonneg (p ^ n)
-
+  use n + 1
+  simp only [le_add_iff_nonneg_right, zero_le, exists_const]
+  refine not_lt_of_ge ?_
+  conv_rhs => rw [← pow_one p]
+  exact pow_right_anti₀ zero_le le_one (by lia)
 
 -- Proposition 2.15 (i)
-instance {M : Type*} [CompleteLinearOrder M] [TopologicalSpace M] [Tnorm M] [RightContinuousMul M]
+instance [ConditionallyCompletePartialOrderInf M] [InfConvergenceClass M]
+    [OrderTopology M] [IsOrderedMonoid M]
+    [RightContinuousMul M] [T2Space M] [IsTopOneClass M] [OrderTop M]
     [NoNontrivialIdempotents M] : MulArchimedeanDualWithZero M := by
   rw [arch_iff_lim_prop]
-  intro p hp0 hp1
-  obtain ⟨q, hq⟩ := exists_pow_tendsto (le_of_lt hp0) (le_of_lt hp1)
-  suffices q = 0 by
-    rw [← this]
-    exact hq
+  intro p hp1
+  obtain ⟨q, hq⟩ := exists_pow_tendsto zero_le hp1.le
+  suffices q = 0 by exact this ▸ hq
   suffices IsIdempotentElem q by
     have hntq := NoNontrivialIdempotents.no_idem q this
-    suffices q < 1 by grind
-    refine lt_of_le_of_lt ?_ hp1
-    rw [← pow_one p]
-    exact Antitone.le_of_tendsto (pow_right_anti₀ (le_of_lt hp0) (le_of_lt hp1)) hq 1
+    have hq1 : q < 1 := lt_one_of_tendsto hp1 hq
+    grind
   rw [idempt_iff_exists_pow_seq_tendsto q]
   use p
 
--- Proposition 2.15 (iv)
--- variable {M : Type*} [TopologicalSpace M] [CommMonoidWithZero M]
---   [ConditionallyCompleteLinearOrder M] [OrderTopology M] [OneTop M] [IsOrderedMonoid M]
---   [Strict M]
--- #synth MulArchimedeanDualWithZero M
+instance [PartialOrder M] [Nilpotent M] : MulArchimedeanDualWithZero M :=
+  arch_of_all_nilpt_els Nilpotent.nilpt
 
+end Archimedean
 
-instance {M : Type*} [PartialOrder M] [CommMonoidWithZero M] [TopologicalSpace M]
-  [Nilpotent M] : MulArchimedeanDualWithZero M := arch_of_all_nilpt_els Nilpotent.nilpt
+section Nilpotent
 
--- variable {M : Type*}  [PartialOrder M] [CommMonoidWithZero M] [IsOrderedMonoid M]
---     [TopologicalSpace M] [Nilpotent M] [OneTop M]
--- #synth NoNontrivialIdempotents M
+variable (M : Type*) [TopologicalSpace M]
 
-variable (M : Type*) [LinearOrder M] [CommMonoidWithZero M] [TopologicalSpace M]
-    [ContinuousMul M] [MulArchimedeanDualWithZero M] [IsOrderedMonoid M] [OneTop M]
+instance [MonoidWithZero M] [SubsingletonZeroOne M] [ContinuousMul M] : Nilpotent M where
+  nilpt p hp := by simp [eq_zero_of_ne_one hp]
 
-theorem nilpt_of_noZeroDivisors (h : ¬ NoZeroDivisors M) : Nilpotent M := by
-  rw [← isReduced_iff_noZeroDivisors, isReduced_iff] at h
+lemma not_isReduced_of_nilpotent [MonoidWithZero M] [Nilpotent M] [NontrivialZeroOne M] :
+    ¬ IsReduced M := by
+  simp only [isReduced_iff, not_forall]
+  obtain ⟨x, hx0, hx1⟩ := NontrivialZeroOne.exists_ne (M := M)
+  use x
+  simp only [exists_prop]
+  grind [Nilpotent.nilpt]
+
+theorem nilpt_of_not_noZeroDivisors [SemilatticeInf M] [CommMonoidWithZero M]
+    [ContinuousMul M] [MulArchimedeanDualWithZero M] [IsOrderedMonoid M] [IsTopOneClass M]
+    (h : ¬ NoZeroDivisors M) : Nilpotent M := by
+  rw [← isReduced_iff_noZeroDivisors_of_arch, isReduced_iff] at h
   push Not at h
-  obtain ⟨a, ha, ha0⟩ := h
-  rw [← pos_iff_ne_zero'] at ha0
+  obtain ⟨a, ⟨m, ha⟩, ha0⟩ := h
+  rw [← pos_iff_ne_zero] at ha0
   refine Nilpotent.mk ?_
   intro p hp
-  have hp : p < 1 := lt_of_le_of_ne (le_one p) hp
-  obtain ⟨m, ha⟩ := ha
+  rw [← lt_one_iff_ne_one] at hp
   obtain ⟨n, hap⟩ := MulArchimedeanDualWithZero.arch ha0 hp
   use n * m
-  rw [← le_zero_iff_zero]
+  rw [← le_zero_iff]
   grind [pow_mul, pow_le_pow_left']
 
-variable [OrderTopology M] [PreconnectedSpace M] [Nontrivial M]
+end Nilpotent
 
-theorem nilpt_tfae : [Nilpotent M, ¬ IsReduced M, ¬ NoZeroDivisors M, ¬ Strict M].TFAE := by
-  tfae_have 2 → 3 := by simp [isReduced_iff_noZeroDivisors]
-  tfae_have 3 → 2 := by simp [isReduced_iff_noZeroDivisors]
+
+-- proof that all archimedean t-norms are either nilpotent or strict
+section Classification
+
+variable (M : Type*) [TopologicalSpace M] [CommMonoidWithZero M]
+  [SemilatticeInf M]
+  [MulArchimedeanDualWithZero M] [IsOrderedMonoid M] [IsTopOneClass M]
+  [NontrivialZeroOne M] [ContinuousMul M]
+
+theorem nilpt_tfae' : [Nilpotent M, ¬ IsReduced M, ¬ NoZeroDivisors M].TFAE := by
+  tfae_have 2 → 3 := by simp [isReduced_iff_noZeroDivisors_of_arch]
   tfae_have 3 → 1 := by
-    exact nilpt_of_noZeroDivisors M
-  tfae_have 2 → 4 := by
-    contrapose!
-    exact fun a ↦ isReduced_of_noZeroDivisors
+    exact nilpt_of_not_noZeroDivisors M
   tfae_have 1 → 2 := by
     intro _
-    have : DenselyOrdered M := denselyOrdered_of_preconnectedSpace
-    exact nilpt_el_of_nilpt M
+    exact not_isReduced_of_nilpotent M
+  tfae_finish
+
+variable (M : Type*) [TopologicalSpace M] [CommMonoidWithZero M]
+  [PartialOrder M]
+  [MulArchimedeanDualWithZero M] [IsOrderedMonoid M] [IsTopOneClass M]
+  [ContinuousMul M] [T2Space M]
+  [OrderTopology M]
+
+theorem strict_of_noZeroDivisors_of_tendsto
+  (f : ℕ → M)
+  (hf : Filter.Tendsto f Filter.atTop (nhds 1))
+  (hf1 : ∀ n, f n ≠ 1)
+  (h : NoZeroDivisors M) : Strict M := by
+  contrapose! h
+  simp only [strict_iff, posMulStrictMono_iff, not_and, not_forall] at h
+  specialize h (by assumption)
+  obtain ⟨u, hu0, ⟨v, w, hvw, h⟩⟩ := h
+  suffices ∃ z, v ≤ z * w ∧ z ≠ 1 by
+    obtain ⟨z, hvz, hz1⟩ := this
+    have huzw : u * w * z = u * w := by
+      refine le_antisymm (mul_le_left _ _) ?_
+      simp only [lt_iff_le_and_ne, mul_le_mul_right hvw.le u, ne_eq, true_and, not_not] at h
+      nth_rw 1 [← h, mul_assoc, mul_comm w z]
+      exact mul_le_mul_right hvz u
+    have huwz : ∀ (n : ℕ), n ≥ 0 → u * w * (z ^ n) = u * w := by
+      simp only [ge_iff_le, zero_le, forall_const]
+      intro n
+      induction n with
+      | zero => simp
+      | succ n ih => rwa [pow_succ, ← mul_assoc, ih]
+    rw [noZeroDivisors_iff]
+    push Not
+    use u, w
+    constructor; swap; constructor
+    · exact ne_of_gt hu0
+    · exact ne_of_gt <| lt_of_le_of_lt zero_le hvw
+    suffices Filter.Tendsto (fun n : ℕ ↦ u * w * (z ^ n)) Filter.atTop (nhds (u * w)) ∧
+        Filter.Tendsto (fun n : ℕ ↦ u * w * (z ^ n)) Filter.atTop (nhds 0) by
+      exact tendsto_nhds_unique this.1 this.2
+    constructor
+    · exact tendsto_atTop_of_eventually_const huwz
+    · have huwt : Filter.Tendsto (fun n : ℕ ↦ u * w) Filter.atTop (nhds (u * w)) :=
+        tendsto_const_nhds
+      have hzt : Filter.Tendsto (z ^ ·) Filter.atTop (nhds 0) := by
+        rw [← lt_one_iff_ne_one] at hz1
+        exact arch_iff_lim_prop.mp (by assumption) hz1
+      rw [show 0 = u * w * 0 by exact Eq.symm (mul_zero _)]
+      refine antitone_continuous_mul _ _ _ _ _ antitone_const ?_ huwt hzt
+      exact pow_right_anti₀ zero_le le_one
+  apply Filter.Tendsto.mul (tendsto_const_nhds (x := w)) at hf
+  rw [mul_one] at hf
+  simp only [tendsto_order, Filter.eventually_atTop, gt_iff_lt] at hf
+  obtain ⟨n, hn⟩ := hf.1 v hvw
+  specialize hn n (by rfl)
+  rw [mul_comm] at hn
+  use f n
+  simp [hn.le, hf1 n]
+
+-- TODO: Can we relate NontrivialZeroOne and PreconnectedSpace? (Maybe using Nontrivial)
+variable (M : Type*) [TopologicalSpace M] [CommMonoidWithZero M]
+  [LinearOrder M]
+  [MulArchimedeanDualWithZero M] [IsOrderedMonoid M] [IsTopOneClass M]
+  [NontrivialZeroOne M] [ContinuousMul M]
+  [OrderTopology M] [PreconnectedSpace M]
+
+/- I think this can be generalized to a product of LinearOrders by making an OrderOpenTopology class
+  and prove the analogous theorems as for OrderClosedTopology.  This should allow for a
+  generalization of the intermediate value theorem.
+-/
+-- TODO: I would like to have a counterexample showing that the LinearOrder assumption can't be
+--  weakened to a PartialOrder.
+theorem nilpt_tfae : [Nilpotent M, ¬ IsReduced M, ¬ NoZeroDivisors M, ¬ Strict M].TFAE := by
+  tfae_have 3 → 1 := nilpt_of_not_noZeroDivisors M
+  tfae_have 2 → 4 := by
+    contrapose!
+    intro h
+    infer_instance
+  tfae_have 1 → 2 := fun _ ↦ not_isReduced_of_nilpotent M
   tfae_have 4 → 3 := by
     intro h
-    simp [strict_iff, mulPosStrictMono_iff] at h
+    simp only [strict_iff, posMulStrictMono_iff, not_and, not_forall, not_lt] at h
     specialize h (by assumption)
     obtain ⟨u, hu0, ⟨v, w, hvw, h⟩⟩ := h
     have hz := intermediate_value_univ v 1 (continuous_const_mul w)
@@ -204,16 +254,14 @@ theorem nilpt_tfae : [Nilpotent M, ¬ IsReduced M, ¬ NoZeroDivisors M, ¬ Stric
       induction n with
       | zero => simp
       | succ n ih =>
-        have huvw : u * w = u * v := by
-          rw [mul_comm u w, mul_comm u v]
-          exact le_antisymm h <| mul_le_mul_left (le_of_lt hvw) u
+        have huvw : u * w = u * v := le_antisymm h <| mul_le_mul_right hvw.le u
         rw [pow_succ, ← mul_assoc, ih, mul_assoc, hz, huvw]
     rw [noZeroDivisors_iff]
     push Not
     use u, w
     constructor; swap; constructor
     · exact ne_of_gt hu0
-    · exact ne_of_gt <| lt_of_le_of_lt (nonneg v) hvw
+    · exact ne_of_gt <| lt_of_le_of_lt zero_le hvw
     suffices Filter.Tendsto (fun n : ℕ ↦ u * w * (z ^ n)) Filter.atTop (nhds (u * w)) ∧
         Filter.Tendsto (fun n : ℕ ↦ u * w * (z ^ n)) Filter.atTop (nhds 0) by
       exact tendsto_nhds_unique this.1 this.2
@@ -222,36 +270,30 @@ theorem nilpt_tfae : [Nilpotent M, ¬ IsReduced M, ¬ NoZeroDivisors M, ¬ Stric
     · have huwt : Filter.Tendsto (fun n : ℕ ↦ u * w) Filter.atTop (nhds (u * w)) :=
         tendsto_const_nhds
       have hzt : Filter.Tendsto (z ^ ·) Filter.atTop (nhds 0) := by
-        by_cases! hz0 : z ≤ 0
-        · rw [le_zero_iff_zero] at hz0
-          rw [hz0]
-          have h0n : ∀ n ≥ 1, (0 : M) ^ n = 0 := by
-            intro n hn
-            exact zero_pow (by positivity)
-          exact tendsto_atTop_of_eventually_const h0n
         have hz1 : z < 1 := by
-          refine lt_of_le_of_ne (le_one z) ?_
+          rw [lt_one_iff_ne_one]
           contrapose! hz
           rw [hz, mul_one]
           exact ne_of_gt hvw
-        exact arch_iff_lim_prop.mp (by assumption) hz0 hz1
+        exact arch_iff_lim_prop.mp (by assumption) hz1
       rw [show 0 = u * w * 0 by exact Eq.symm (mul_zero _)]
-      refine right_cont _ _ _ _ antitone_const ?_ huwt hzt
-      exact pow_right_anti₀ (nonneg z) (le_one z)
+      refine antitone_continuous_mul _ _ _ _ _ antitone_const ?_ huwt hzt
+      exact pow_right_anti₀ zero_le le_one
   tfae_finish
 
 theorem nilpt_iff : Nilpotent M ↔ ¬ Strict M := by
   refine (nilpt_tfae M) (Nilpotent M) ?_ (¬ Strict M) ?_ <;> simp
 
-
 theorem nilpt_or_strict_of_cont_arch : Nilpotent M ∨ Strict M := by
   grind [nilpt_iff]
 
+end Classification
 
-
-variable {M : Type*} [LinearOrder M] [CommMonoidWithZero M] [TopologicalSpace M]
-    [ContinuousMul M] [MulArchimedeanDualWithZero M] [IsOrderedMonoid M] [OneTop M]
-    [OrderTopology M] [PreconnectedSpace M]
+variable {M : Type*} [TopologicalSpace M] [CommMonoidWithZero M]
+  [LinearOrder M]
+  [MulArchimedeanDualWithZero M] [IsOrderedMonoid M] [IsTopOneClass M]
+  [NontrivialZeroOne M] [ContinuousMul M]
+  [OrderTopology M] [PreconnectedSpace M]
 
 lemma mul_lt_right (p q : M) (hp1 : p ≠ 1) (hq0 : q ≠ 0) : p * q < q := by
   by_cases! hnt : ¬Nontrivial M
@@ -271,7 +313,8 @@ lemma mul_lt_right (p q : M) (hp1 : p ≠ 1) (hq0 : q ≠ 0) : p * q < q := by
     rw [hn, zero_mul] at hp
     symm at hp
     contradiction
-  · exact mul_lt_of_lt_one_left (lt_of_le_of_ne' (nonneg q) hq0) <| (lt_of_le_of_ne (le_one p) hp1)
+  · have := PosMulStrictMono.toMulPosStrictMono (α := M)
+    exact mul_lt_of_lt_one_left (lt_of_le_of_ne' zero_le hq0) <| (lt_of_le_of_ne le_one hp1)
 
 lemma mul_lt_left (p q : M) (hp0 : p ≠ 0) (hq1 : q ≠ 1) : p * q < p := by
   rw [mul_comm]
@@ -282,11 +325,10 @@ theorem npow_right_strictAnti (p : M) (n m : ℕ) (hp1 : p ≠ 1) (hpn : p ^ n �
   obtain ⟨k, hk0, hk⟩ := exists_pos_add_of_lt h
   rw [← hk, pow_add]
   refine mul_lt_left _ _ hpn ?_
-  have hp1 := lt_of_le_of_ne (le_one p) hp1
-  refine ne_of_lt ?_
-  refine lt_of_le_of_lt ?_ hp1
+  rw [← lt_one_iff_ne_one] at hp1
+  refine ne_of_lt <| lt_of_le_of_lt ?_ hp1
   nth_rw 2 [← npow_one p]
-  exact pow_right_anti₀ (nonneg p) (le_one p) hk0
+  exact pow_right_anti₀ zero_le le_one hk0
 
 theorem npow_right_inj (p : M) (n m : ℕ) (hp1 : p ≠ 1) (hpn : p ^ n ≠ 0)
     (h : p ^ n = p ^ m) : n = m := by
@@ -297,8 +339,5 @@ theorem npow_right_inj (p : M) (n m : ℕ) (hp1 : p ≠ 1) (hpn : p ^ n ≠ 0)
     rw [h] at hpn
     contrapose! h
     push Not at hnm
-    symm
-    exact this m n hpn h (lt_of_le_of_ne hnm h)
-  · symm
-    refine ne_of_lt ?_
-    exact npow_right_strictAnti p n m hp1 hpn hnm
+    exact (this m n hpn h (lt_of_le_of_ne hnm h)).symm
+  · exact (ne_of_lt <| npow_right_strictAnti p n m hp1 hpn hnm).symm
