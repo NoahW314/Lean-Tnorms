@@ -42,6 +42,13 @@ def IsTopOneClass.toOrderTop : OrderTop α where
   top := 1
   le_top _ := le_one
 
+instance {β : Type*} [LE β] [One β] [IsTopOneClass β] : IsTopOneClass (α × β) where
+  isTop_one := by simp [Prod.one_eq_mk, IsTop]
+
+instance {ι : Type*} {M : ι → Type*} [(i : ι) → LE (M i)] [(i : ι) → One (M i)]
+    [(i : ι) → IsTopOneClass (M i)] : IsTopOneClass ((i : ι) → M i) where
+  isTop_one := fun _ _ ↦ le_one
+
 end LE
 
 -- See note [lower instance priority]

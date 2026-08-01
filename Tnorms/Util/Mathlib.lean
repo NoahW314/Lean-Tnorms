@@ -13,10 +13,25 @@ TODOs:
 -/
 
 
+-- TOOD: Add IsBotZeroClass X.IdealSheafData ? (See if it makes proofs easier.  Otherwise don't.)
+
+@[to_additive]
+instance {α β : Type*} [LE α] [One α] [IsBotOneClass α] [LE β] [One β] [IsBotOneClass β] :
+    IsBotOneClass (α × β) where
+  isBot_one := by simp [Prod.one_eq_mk, IsBot]
+
+@[to_additive]
+instance {ι : Type*} {M : ι → Type*} [(i : ι) → LE (M i)] [(i : ι) → One (M i)]
+    [(i : ι) → IsBotOneClass (M i)] : IsBotOneClass ((i : ι) → M i) where
+  isBot_one := fun _ _ ↦ one_le
+
+@[to_additive]
+instance (priority := 100) {α : Type*} [Preorder α] [One α] [Subsingleton α] : IsBotOneClass α where
+  isBot_one := fun a ↦ (Subsingleton.allEq _ a).le
+
 lemma isOpen_Ioo' {α : Type*} [TopologicalSpace α] [Preorder α] [OrderTopology α] (a b : α) :
-    IsOpen (Set.Ioo a b) := by
-  rw [← Set.Iio_inter_Ioi]
-  exact IsOpen.inter (isOpen_Iio' b) (isOpen_Ioi' a)
+    IsOpen (Set.Ioo a b) :=
+  IsOpen.inter (isOpen_Ioi' a) (isOpen_Iio' b)
 
 instance {R : Type*} [AddMonoidWithOne R] [CharZero R] : CharZero Rᵒᵈ :=
   inferInstanceAs <| CharZero R
@@ -62,12 +77,12 @@ theorem isReduced_iff_noZeroDivisors {M : Type*} [MonoidWithZero M]
     IsReduced M ↔ NoZeroDivisors M := by
   refine ⟨fun h ↦ NoZeroDivisors.mk ?_, fun h ↦ isReduced_of_noZeroDivisors⟩
   intro p q hpq
-  suffices p ⊓ q = 0 by grind
+  rw [← min_eq_zero]
   rw [isReduced_iff] at h
   refine h _ ?_
   use 2
   rw [pow_two, ← le_zero_iff, ← hpq]
-  exact mul_le_mul' inf_le_left inf_le_right
+  exact mul_le_mul' (min_le_left _ _) (min_le_right _ _)
 
 instance {M : Type*} [PartialOrder M] [MonoidWithZero M]
     [PosMulStrictMono M] [IsBotZeroClass M] : IsReduced M := by

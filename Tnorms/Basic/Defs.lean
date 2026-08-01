@@ -31,8 +31,9 @@ General TODOs:
     * IsZeroBotClass, IsOneTopClass, Nontrivial
     But I'd like to try and weaken these in particular:
     * LinearOrder (does a PartialOrder or a Lattice suffice?)
-    * FirstCountableTopology (I think that if we use the mathlib results instead of ContinuousSup,
-        then we can just get rid of this assumption throughout.  More investigation is needed.)
+    * FirstCountableTopology
+        * I think that if we use the mathlib results instead of ContinuousSup, then we can just get
+          rid of this assumption throughout.  More investigation is needed.
     * DenselyOrdered, PreconnectedSpace
     In general, I just want to be sure that the typeclasses stated are needed.
     If possible, I would like to provide counterexamples to some major results to show that

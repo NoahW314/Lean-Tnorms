@@ -127,9 +127,6 @@ lemma mono_of_tendsto' {x : ℕ → M} {p q : M} (hxq : ∀ n, q < x n)
     exact le_csInf (by simp) (by grind)
   · exact aux_tendsto_sInf_of_tendsto hx
 
-
-
-
 private lemma aux_sSup_eq_sSup {x : ℕ → M} {p r : M}
     (hx : Filter.Tendsto x Filter.atTop (nhds p)) (n m : ℕ)
     (hr : sSup (x '' Set.Ici n) > r)
@@ -300,28 +297,7 @@ theorem continuousMul_iff_separatelyContinuousMul :
       exact mul_le_mul' (hbz n) <| le_trans (hdz n) (hdo (le_of_max_le_left hn))
 
 theorem continuousMul_iff_leftRightContinuousMul :
-    ContinuousMul M ↔ LeftContinuousMul M ∧ RightContinuousMul M:= by
-  constructor
-  · exact fun _ ↦ ⟨inferInstance, inferInstance⟩
-  intro ⟨hl, hr⟩
-  refine ContinuousMul.mk ?_
-  rw [continuous_iff_seqContinuous]
-  intro z (p, q) hz
-  rw [Prod.tendsto_iff] at hz
-  obtain ⟨hx, hy⟩ := hz
-  obtain ⟨a, hao, haz, hat⟩ := mono_of_tendsto hx
-  obtain ⟨b, hbo, hbz, hbt⟩ := anti_of_tendsto hx
-  obtain ⟨c, hco, hcz, hct⟩ := mono_of_tendsto hy
-  obtain ⟨d, hdo, hdz, hdt⟩ := anti_of_tendsto hy
-  have : (fun a : M × M ↦ a.1 * a.2) ∘ z = (fun n : ℕ ↦ (z n).1 * (z n).2) := by grind
-  rw [this]
-  have hac : (fun n ↦ a n * c n) ≤ (fun n : ℕ ↦ (z n).1 * (z n).2) := by
-    intro n
-    simp [mul_le_mul' (haz n) (hcz n)]
-  have hbd : (fun n : ℕ ↦ (z n).1 * (z n).2) ≤ (fun n ↦ b n * d n) := by
-    intro n
-    simp [mul_le_mul' (hbz n) (hdz n)]
-  exact Filter.Tendsto.squeeze (monotone_continuous_mul M a c p q hao hco hat hct)
-    (antitone_continuous_mul M b d p q hbo hdo hbt hdt) hac hbd
+    ContinuousMul M ↔ LeftContinuousMul M ∧ RightContinuousMul M :=
+  ⟨fun _ ↦ ⟨inferInstance, inferInstance⟩, fun ⟨_, _⟩ ↦ inferInstance⟩
 
 end ContinuousMul

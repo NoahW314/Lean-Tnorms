@@ -225,6 +225,9 @@ variable (M : Type*) [TopologicalSpace M] [CommMonoidWithZero M]
 /- I think this can be generalized to a product of LinearOrders by making an OrderOpenTopology class
   and prove the analogous theorems as for OrderClosedTopology.  This should allow for a
   generalization of the intermediate value theorem.
+
+  Or the easier way is to duplicate the necessary lemmas (in this project) for LinearOrder +
+  OrderClosedTopology.  Then it will hold for products of LinearOrders.
 -/
 -- TODO: I would like to have a counterexample showing that the LinearOrder assumption can't be
 --  weakened to a PartialOrder.

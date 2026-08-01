@@ -27,7 +27,7 @@ TODO:
 
 section ProdTnorm
 
-alias ProdTnorm := unitInterval
+abbrev ProdTnorm := unitInterval
 
 @[implicit_reducible]
 def prodTnorm : Tnorm unitInterval where
@@ -81,7 +81,7 @@ instance : Tnorm PUnit where
 #synth Nilpotent PUnit
 #synth SubsingletonZeroOne PUnit
 
-alias TrivialTnorm := PUnit
+abbrev TrivialTnorm := PUnit
 
 end TrivialTnorm
 
@@ -117,7 +117,7 @@ instance : Tnorm Bool where
 #synth Nilpotent Bool
 #synth SubsingletonZeroOne Bool
 
-alias TrivialZeroOneTnorm := Bool
+abbrev TrivialZeroOneTnorm := Bool
 
 end TrivialZeroOneTnorm
 
@@ -545,6 +545,9 @@ instance : IsBotZeroClass M where
 instance : IsTopOneClass M where
   isTop_one a := by simp [OfNat.ofNat, One.one]
 
+instance : IsOrderedMonoid M where
+  mul_le_mul_left := by grind [bot_le]
+
 theorem posMulStrictMono_iff_subsingletonZeroOne :
     PosMulStrictMono M ↔ SubsingletonZeroOne M := by
   constructor
@@ -705,9 +708,7 @@ def drasticTnorm [CompleteLinearOrder M] [TopologicalSpace M] [OrderTopology M] 
     Tnorm M where
   toCommMonoidWithZero := drasticMonoid M
   toIsTopOneClass := inferInstance
-  mul_le_mul_left _ _ _ _ := by
-    simp [HMul.hMul, Mul.mul]
-    grind [bot_le]
+  toIsOrderedMonoid := inferInstance
 
 end DrasticTnorm
 
