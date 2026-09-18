@@ -12,10 +12,28 @@ TODOs:
   * Can we weaken the typeclass assumptions?
 -/
 
+-- variable {ι : Type*} {f : ι → Type*} [∀ i : ι, LinearOrder (f i)] [∀ i : ι, TopologicalSpace (f i)]
+--     [∀ i : ι, OrderTopology (f i)]
+
+-- #synth OrderClosedTopology (Π i, f i)
+
+theorem hasd {ι : Type*} (f : ι → Type*) [∀ i : ι, LinearOrder (f i)]
+    [∀ i : ι, TopologicalSpace (f i)] [∀ i : ι, OrderTopology (f i)] : False := by
+  sorry
+
+universe u
+
+example {X Y : Type u} [LinearOrder X] [TopologicalSpace X] [OrderTopology X]
+    [LinearOrder Y] [TopologicalSpace Y] [OrderTopology Y] : False := by
+  exact hasd (X × Y)
+
 variable {α β : Type*}
-    [CompleteLinearOrder α] [CompleteLattice β]
+    -- [CompleteLinearOrder α]
+    [CompleteLattice α]
+    [CompleteLattice β]
     [TopologicalSpace α] [TopologicalSpace β]
-    [OrderTopology α] [OrderTopology β]
+    -- [OrderTopology α] [OrderTopology β]
+    [SupConvergenceClass β]
     [FirstCountableTopology α]
 
 lemma is_sSupHom_of_continuous_mono' {f : α → β} (h : Continuous f) (hm : Monotone f)
@@ -30,19 +48,24 @@ lemma is_sSupHom_of_continuous_mono' {f : α → β} (h : Continuous f) (hm : Mo
     contrapose! this
     exact lt_of_le_of_ne hfs this
   by_contra!
-  obtain ⟨u, hum, hu, huS⟩ := exists_seq_tendsto_sSup hS (OrderTop.bddAbove S)
-  apply Continuous.seqContinuous at h
-  specialize h hu
-  contrapose! h; clear h
-  simp [Filter.tendsto_iff_forall_eventually_mem]
-  use Set.Ioi (sSup (f '' S))
-  constructor
-  · exact IsOpen.mem_nhds (isOpen_Ioi' (sSup (f '' S))) (by grind)
-  · intro n
-    use n
-    simp only [le_refl, Set.mem_Ioi, true_and]
-    suffices f (u n) ≤ sSup (f '' S) by grind
-    exact le_sSup (by grind)
+
+  have : Filter.Tendsto (f ∘ (Subtype.val : S → α)) Filter.atTop (nhds (sSup (f '' S))) := by
+    sorry
+  -- rw [Filter.OrderTop.atTop_eq] at this
+  sorry
+  -- obtain ⟨u, hum, hu, huS⟩ := exists_seq_tendsto_sSup hS (OrderTop.bddAbove S)
+  -- apply Continuous.seqContinuous at h
+  -- specialize h hu
+  -- contrapose! h; clear h
+  -- simp [Filter.tendsto_iff_forall_eventually_mem]
+  -- use Set.Ioi (sSup (f '' S))
+  -- constructor
+  -- · exact IsOpen.mem_nhds (isOpen_Ioi' (sSup (f '' S))) (by grind)
+  -- · intro n
+  --   use n
+  --   simp only [le_refl, Set.mem_Ioi, true_and]
+  --   suffices f (u n) ≤ sSup (f '' S) by grind
+  --   exact le_sSup (by grind)
 
 lemma is_sSupHom_of_continuous_mono {f : α → β} (h : Continuous f) (hm : Monotone f)
     (hb : f ⊥ = ⊥) (S : Set α) : sSup (f '' S) = f (sSup S) := by
